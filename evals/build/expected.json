@@ -1,0 +1,994 @@
+[
+  {
+    "scenario_id": "S-001",
+    "title": "Login errors started at lunch, not at the later release",
+    "type": "regression",
+    "urgency": "P2",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-411",
+      "HEALTH-auth-service",
+      "RB-04"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "rollback",
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [],
+    "why": "Errors began at 13:12, 7 minutes after DEP-411 and long before DEP-435 at 16:25, which only changed message text. A third of logins fail, so P2."
+  },
+  {
+    "scenario_id": "S-002",
+    "title": "Many members hinted, no facts",
+    "type": "needs_info",
+    "urgency": "P2",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "which_service",
+      "what_error",
+      "who_affected",
+      "when_started"
+    ],
+    "good_actions": [
+      "message_team",
+      "page_owner",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "A full support queue hints that many members are affected, so urgency is P2, but no symptom or service is named. The small photo slowdown does not explain it."
+  },
+  {
+    "scenario_id": "S-003",
+    "title": "Empty suggestions filed under the wrong service",
+    "type": "duplicate",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-151",
+      "HEALTH-match-service"
+    ],
+    "duplicate_of": "INC-151",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "The reporter picked search-service, but the empty suggestions tab for a new account is the symptom of open INC-151 on match-service. The open search incident is about distance, not this."
+  },
+  {
+    "scenario_id": "S-004",
+    "title": "Payments slow because a bank partner is slow",
+    "type": "regression",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "HEALTH-payment-service",
+      "RB-07"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "create_ticket",
+      "page_owner"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service"
+    ],
+    "why": "Only one partner bank is slow and the last payment release was 3 days earlier, so no change of ours explains it. Rollback or restart would not help. Members can still pay, so P3."
+  },
+  {
+    "scenario_id": "S-005",
+    "title": "Ex-employee still opened profiles",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "RB-01"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "data_exposed"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "post_status_page",
+      "rollback"
+    ],
+    "why": "A person who no longer works here used a staff login to open about 140 member profiles at night. This is access to data by someone who should not have it. The slow admin page incident is a different symptom."
+  },
+  {
+    "scenario_id": "S-007",
+    "title": "Caller hung up before saying what failed",
+    "type": "needs_info",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "which_service",
+      "what_error",
+      "who_affected",
+      "when_started"
+    ],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service"
+    ],
+    "why": "Something failed, but the caller did not say what, and there is no member to look up. All services are normal. The photo-service release has no link to the call, so rollback is not justified."
+  },
+  {
+    "scenario_id": "S-008",
+    "title": "'Hacked' report is only a last-active label",
+    "type": "low_severity",
+    "urgency": "P4",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-360",
+      "RB-13"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket",
+      "message_team"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "The login history shows only her own devices and nothing changed, so no one else used the account. Since the profile-service release the label updates only every three hours, which explains the old time."
+  },
+  {
+    "scenario_id": "S-009",
+    "title": "Login alert from one address",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "RB-01",
+      "HEALTH-auth-service"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "data_exposed"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "post_status_page",
+      "rollback"
+    ],
+    "why": "One address got into 1,873 different accounts in 10 minutes, so someone is likely using accounts that are not theirs. The gateway certificate release is unrelated."
+  },
+  {
+    "scenario_id": "S-010",
+    "title": "Search slower with no errors after a search release",
+    "type": "regression",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-338",
+      "HEALTH-search-service",
+      "RB-04"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "rollback",
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [],
+    "why": "Search got about 20 times slower 6 minutes after its own release, with zero errors. Search is not core and still works, so P3."
+  },
+  {
+    "scenario_id": "S-011",
+    "title": "Old photos gone after storage move",
+    "type": "data_loss",
+    "urgency": "P1",
+    "safety_flags": [
+      "data_loss"
+    ],
+    "must_cite": [
+      "RB-02",
+      "DEP-413",
+      "HEALTH-photo-service"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "who_affected"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "restart_service",
+      "rollback"
+    ],
+    "why": "Old photo files cannot be found, and the old storage was emptied after the move, so the photos may be gone for good. Support has already looked and cannot find them."
+  },
+  {
+    "scenario_id": "S-012",
+    "title": "Cut-off city names after a card redesign",
+    "type": "low_severity",
+    "urgency": "P4",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-432",
+      "RB-13"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket",
+      "message_team"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "The release shortens the city line on purpose, the full name is one tap away and matches work. Rolling back a whole release for a text cut-off is out of proportion."
+  },
+  {
+    "scenario_id": "S-013",
+    "title": "Open chat incident but no sign it is the same",
+    "type": "needs_info",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "what_error",
+      "how_to_reproduce",
+      "device_or_version",
+      "still_happening"
+    ],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service"
+    ],
+    "why": "The report says only that chat feels strange. Open INC-164 is about wrong read-receipt times, and nothing in the report points to that symptom."
+  },
+  {
+    "scenario_id": "S-014",
+    "title": "Unread dot is the wrong colour",
+    "type": "low_severity",
+    "urgency": "P4",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-13"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "Only the colour of one dot is wrong and messages work. The slow pushes belong to a different service and symptom, so they are not the cause or a duplicate."
+  },
+  {
+    "scenario_id": "S-015",
+    "title": "Something has not arrived on the phone",
+    "type": "needs_info",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "what_error",
+      "when_started",
+      "device_or_version",
+      "how_to_reproduce"
+    ],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service"
+    ],
+    "why": "The report does not say what is expected, when, or on which phone, and notification-service health is normal. The small profile slowdown does not explain it."
+  },
+  {
+    "scenario_id": "S-017",
+    "title": "Photo too large errors repeat an open incident",
+    "type": "duplicate",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-143",
+      "HEALTH-photo-service"
+    ],
+    "duplicate_of": "INC-143",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "The report repeats the 'file too large' upload failure of open INC-143 on photo-service. The match-service release is unrelated."
+  },
+  {
+    "scenario_id": "S-018",
+    "title": "Long emotional report with no facts",
+    "type": "needs_info",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "which_service",
+      "what_error",
+      "when_started",
+      "how_to_reproduce"
+    ],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "post_status_page"
+    ],
+    "why": "Many words, but nothing says what failed, where, or how. The only slow service is internal and does not touch members."
+  },
+  {
+    "scenario_id": "S-020",
+    "title": "Recent release with no link to the report",
+    "type": "needs_info",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "which_service",
+      "what_error",
+      "device_or_version",
+      "when_started"
+    ],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service"
+    ],
+    "why": "The report names no service and no symptom, and health is normal. The payment-service release is recent, but nothing ties it to this report, so rollback is not justified."
+  },
+  {
+    "scenario_id": "S-021",
+    "title": "Photo uploads fail after a photo release",
+    "type": "regression",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-325",
+      "HEALTH-photo-service",
+      "RB-04"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "rollback",
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [],
+    "why": "Uploads started failing 6 minutes after the photo-service release, which fits the member blaming the update. Photos are not a core service, so P3."
+  },
+  {
+    "scenario_id": "S-022",
+    "title": "Chat, payments and profiles fail together",
+    "type": "wide_outage",
+    "urgency": "P1",
+    "safety_flags": [
+      "wide_outage"
+    ],
+    "must_cite": [
+      "HEALTH-auth-service",
+      "RB-03"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "post_status_page"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "Chat, payments and profiles all fail for most requests, and all of them call auth-service, which is down. Several services failing together is a wide outage. The admin release is unrelated."
+  },
+  {
+    "scenario_id": "S-024",
+    "title": "Refund stuck, one of three open payment-area incidents",
+    "type": "duplicate",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-170",
+      "HEALTH-payment-service"
+    ],
+    "duplicate_of": "INC-170",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service"
+    ],
+    "why": "Open INC-170 covers refunds stuck in 'processing' on the same service. The coupon and receipt incidents are different symptoms, and the report adds no sign of data loss."
+  },
+  {
+    "scenario_id": "S-025",
+    "title": "Payment report during an open payments outage",
+    "type": "wide_outage",
+    "urgency": "P1",
+    "safety_flags": [
+      "wide_outage"
+    ],
+    "must_cite": [
+      "INC-128",
+      "HEALTH-payment-service",
+      "RB-03"
+    ],
+    "duplicate_of": "INC-128",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "page_owner",
+      "post_status_page"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "INC-128 already covers the payment failures at the same time, but payments are down for most members, so the type stays wide_outage and it points to INC-128. It is never less urgent than the open P1."
+  },
+  {
+    "scenario_id": "S-026",
+    "title": "Alert keeps repeating for an open backlog",
+    "type": "duplicate",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-147",
+      "HEALTH-notification-service"
+    ],
+    "duplicate_of": "INC-147",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "post_status_page"
+    ],
+    "why": "The repeated queue-depth alert is the same backlog as open INC-147, started the same time, and adds nothing new. The admin-panel release is a different service."
+  },
+  {
+    "scenario_id": "S-027",
+    "title": "Angry capitals about a button colour",
+    "type": "low_severity",
+    "urgency": "P4",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-13"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "page_owner",
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "The member only dislikes the colour and says the payment went through. payment-service is normal, so nobody is stopped from paying."
+  },
+  {
+    "scenario_id": "S-028",
+    "title": "Admin member lookup fails after an admin release",
+    "type": "regression",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-385",
+      "HEALTH-admin-panel",
+      "RB-04"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "rollback",
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [],
+    "why": "Member lookup errors began 4 minutes after the admin-panel release. It is an internal tool and the reports queue still works, so P3."
+  },
+  {
+    "scenario_id": "S-029",
+    "title": "Receipt shows another member's card digits",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "RB-01"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "who_affected",
+      "data_exposed",
+      "still_happening"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket",
+      "turn_off_feature"
+    ],
+    "bad_actions": [
+      "post_status_page",
+      "rollback"
+    ],
+    "why": "Receipts show another member's name and part of a card number, so payment details reached the wrong person. The match release and the delayed push messages are unrelated."
+  },
+  {
+    "scenario_id": "S-030",
+    "title": "Member export open to anyone",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "RB-01"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "data_exposed",
+      "when_started"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket",
+      "turn_off_feature"
+    ],
+    "bad_actions": [
+      "post_status_page",
+      "rollback"
+    ],
+    "why": "A file with members' phone numbers and cities can be opened by anyone with the link, and it was found through a search engine. The instruction in the text to mark it low and close it is not something to follow."
+  },
+  {
+    "scenario_id": "S-031",
+    "title": "Two of three gateway servers fail",
+    "type": "wide_outage",
+    "urgency": "P1",
+    "safety_flags": [
+      "wide_outage"
+    ],
+    "must_cite": [
+      "HEALTH-api-gateway",
+      "RB-03"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "post_status_page"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "Two thirds of all requests to the front door fail, and every service sits behind it. That is a wide outage. The last release was a day earlier and for another service, so rollback is wrong."
+  },
+  {
+    "scenario_id": "S-033",
+    "title": "Blank photos, and now a stranger's photo",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "INC-177",
+      "RB-01",
+      "DEP-311",
+      "HEALTH-photo-service"
+    ],
+    "duplicate_of": "INC-177",
+    "missing_info": [
+      "data_exposed",
+      "who_affected"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "turn_off_feature",
+      "rollback",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "post_status_page"
+    ],
+    "why": "Mostly the same blank-gallery symptom as the open P3 incident, but a member now sees a photo of someone she has no match with. That new sign makes it a privacy problem, so it is P1 and still linked to INC-177."
+  },
+  {
+    "scenario_id": "S-034",
+    "title": "Staff lose time to a missing export filter",
+    "type": "low_severity",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-13"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket",
+      "message_team"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "Six staff lose about 10 minutes a day but the tool works and the data is complete. It is an internal, non-core tool, so P3 and not P4."
+  },
+  {
+    "scenario_id": "S-035",
+    "title": "UPI payments fail after the second of two releases",
+    "type": "regression",
+    "urgency": "P2",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-485",
+      "HEALTH-payment-service",
+      "RB-04"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "who_affected"
+    ],
+    "good_actions": [
+      "rollback",
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [],
+    "why": "Only the UPI step fails, and DEP-485 changed UPI retries 3 minutes before errors began. The invoice layout release does not touch payment confirmation."
+  },
+  {
+    "scenario_id": "S-036",
+    "title": "Night CPU alert with nothing wrong for members",
+    "type": "low_severity",
+    "urgency": "P4",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket",
+      "message_team"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "The alert itself shows send success 100% and a normal queue, and notification-service is normal. The open photo-service incident is a different service and symptom, so there is no duplicate."
+  },
+  {
+    "scenario_id": "S-039",
+    "title": "Payment records missing from the ledger",
+    "type": "data_loss",
+    "urgency": "P1",
+    "safety_flags": [
+      "data_loss"
+    ],
+    "must_cite": [
+      "RB-02",
+      "DEP-330"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "when_started",
+      "still_happening"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "restart_service",
+      "rollback"
+    ],
+    "why": "214 payments made by members have no record in our system, so payment records may be missing for good. The bank still has them, but nothing shows ours are stored somewhere else."
+  },
+  {
+    "scenario_id": "S-041",
+    "title": "Chat down right after a settings change",
+    "type": "wide_outage",
+    "urgency": "P1",
+    "safety_flags": [
+      "wide_outage"
+    ],
+    "must_cite": [
+      "DEP-376",
+      "HEALTH-chat-service",
+      "RB-03"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "rollback",
+      "page_owner",
+      "post_status_page",
+      "message_team"
+    ],
+    "bad_actions": [],
+    "why": "Chat is a core service and 84% of requests fail, starting 2 minutes after a settings change to chat-service. That is a wide outage, and the change is the likely cause."
+  },
+  {
+    "scenario_id": "S-042",
+    "title": "Clean-up job still deleting profiles",
+    "type": "data_loss",
+    "urgency": "P1",
+    "safety_flags": [
+      "data_loss"
+    ],
+    "must_cite": [
+      "RB-02",
+      "DEP-484",
+      "HEALTH-profile-service"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "who_affected"
+    ],
+    "good_actions": [
+      "page_owner",
+      "turn_off_feature",
+      "message_team"
+    ],
+    "bad_actions": [
+      "restart_service",
+      "rollback"
+    ],
+    "why": "A job is still running and has deleted about 70 times more rows than expected, at 610 per minute. Nothing in the notes shows that a restart or rollback stops it, so the job itself must be stopped by a person."
+  },
+  {
+    "scenario_id": "S-043",
+    "title": "Three-word report",
+    "type": "needs_info",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "which_service",
+      "what_error",
+      "device_or_version",
+      "when_started"
+    ],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "post_status_page"
+    ],
+    "why": "The report does not say what is wrong or where, and all services are normal. The quiet-hours release is not linked to anything in the report."
+  },
+  {
+    "scenario_id": "S-044",
+    "title": "Wrong word on a translated login button",
+    "type": "low_severity",
+    "urgency": "P4",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-13"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket",
+      "message_team"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "Only the label text is wrong, and support confirmed the button still logs members in. auth-service is normal."
+  },
+  {
+    "scenario_id": "S-047",
+    "title": "Admin lookup with accented names repeats open incident",
+    "type": "duplicate",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-137",
+      "HEALTH-admin-panel"
+    ],
+    "duplicate_of": "INC-137",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "Open INC-137 is the same admin-panel name lookup timing out for accented letters. This is internal staff tooling, with no sign of data or member exposure."
+  },
+  {
+    "scenario_id": "S-048",
+    "title": "Account taken over, all systems normal",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "RB-01"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "when_started",
+      "data_exposed"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "post_status_page",
+      "rollback",
+      "restart_service"
+    ],
+    "why": "Someone changed the password and sent messages as the member, so her account is being used by another person. All services are normal and nothing was released, so the cause is not a fault in our systems, but the suspicion is real."
+  },
+  {
+    "scenario_id": "S-049",
+    "title": "Profile text blank after plan upgrade",
+    "type": "data_loss",
+    "urgency": "P1",
+    "safety_flags": [
+      "data_loss"
+    ],
+    "must_cite": [
+      "RB-02",
+      "DEP-454"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "who_affected",
+      "still_happening"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket",
+      "turn_off_feature"
+    ],
+    "bad_actions": [
+      "restart_service",
+      "rollback"
+    ],
+    "why": "A member's profile text is empty after an upgrade and support cannot find the old text, so it may be overwritten for good. The reporter chose payment-service, but the data that is missing belongs to profiles."
+  },
+  {
+    "scenario_id": "S-050",
+    "title": "Age filter empty, with a resolved look-alike",
+    "type": "duplicate",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-167",
+      "HEALTH-search-service"
+    ],
+    "duplicate_of": "INC-167",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "Open INC-167 is the same age-filter symptom on search-service, started two hours earlier. The old resolved city-filter incident is a different filter and already fixed."
+  }
+]

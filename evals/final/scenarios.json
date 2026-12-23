@@ -1,0 +1,378 @@
+[
+  {
+    "id": "S-006",
+    "incident": {
+      "id": "R-006",
+      "text": "Two members pointed out that our email receipts still show the old office address in the footer. Amounts, dates and plan names are right, we checked three receipts against the payment records.",
+      "source": "support",
+      "service": "notification-service",
+      "reported_at": "2026-12-19T12:30:00"
+    },
+    "moment": {
+      "health": [],
+      "deployments": [
+        {
+          "id": "DEP-458",
+          "service": "search-service",
+          "version": "7.0.3",
+          "at": "2026-12-18T09:00:00",
+          "summary": "Search index settings updated"
+        }
+      ],
+      "open_incidents": []
+    }
+  },
+  {
+    "id": "S-016",
+    "incident": {
+      "id": "R-016",
+      "text": "Hi, small thing. When I open my chats the third one shows a name I have never talked to, with a line about somebody's cousin's wedding. Probably just a glitch? Thanks.",
+      "source": "user",
+      "service": null,
+      "reported_at": "2026-12-03T20:40:00"
+    },
+    "moment": {
+      "health": [
+        {
+          "service": "search-service",
+          "status": "degraded",
+          "error_rate_pct": 1.2,
+          "p95_ms": 900,
+          "since": "2026-12-03T19:30:00",
+          "note": "p95 900 ms on the city filter, normal 400 ms"
+        }
+      ],
+      "deployments": [
+        {
+          "id": "DEP-452",
+          "service": "notification-service",
+          "version": "5.2.1",
+          "at": "2026-12-03T14:10:00",
+          "summary": "Changed push message wording"
+        }
+      ],
+      "open_incidents": []
+    }
+  },
+  {
+    "id": "S-019",
+    "incident": {
+      "id": "R-019",
+      "text": "My chat list is empty this morning. I had like 6 chats yesterday. Maybe it is just loading? I tried twice.",
+      "source": "user",
+      "service": null,
+      "reported_at": "2026-12-04T08:50:00"
+    },
+    "moment": {
+      "health": [],
+      "deployments": [
+        {
+          "id": "DEP-387",
+          "service": "search-service",
+          "version": "2.9.0",
+          "at": "2026-12-03T23:20:00",
+          "summary": "Added a distance filter"
+        }
+      ],
+      "open_incidents": [
+        {
+          "id": "INC-139",
+          "title": "SMS codes slow on one network",
+          "service": "notification-service",
+          "started_at": "2026-12-04T06:30:00",
+          "status": "open",
+          "urgency": "P3",
+          "summary": "SMS codes take 2 to 3 minutes on one phone network. Email codes are normal.",
+          "cause": "",
+          "fix": ""
+        }
+      ]
+    }
+  },
+  {
+    "id": "S-023",
+    "incident": {
+      "id": "R-023",
+      "text": "I try to save changes to my profile and it says error. Tried 5 times. Chat and photos are fine.",
+      "source": "user",
+      "service": "profile-service",
+      "reported_at": "2026-12-16T16:00:00"
+    },
+    "moment": {
+      "health": [
+        {
+          "service": "profile-service",
+          "status": "degraded",
+          "error_rate_pct": 38.0,
+          "p95_ms": 1800,
+          "since": "2026-12-16T15:14:00",
+          "note": "errors on profile save; reading profiles is normal"
+        }
+      ],
+      "deployments": [
+        {
+          "id": "DEP-441",
+          "service": "profile-service",
+          "version": "7.6.0",
+          "at": "2026-12-16T15:10:00",
+          "summary": "The server now checks the length of the about-me text on save"
+        },
+        {
+          "id": "DEP-397",
+          "service": "auth-service",
+          "version": "4.9.3",
+          "at": "2026-12-15T18:00:00",
+          "summary": "Changed the format of auth log lines"
+        }
+      ],
+      "open_incidents": []
+    }
+  },
+  {
+    "id": "S-032",
+    "incident": {
+      "id": "R-032",
+      "text": "I get the text with the numbers fine, type them in and the little wheel just keeps turning. iPhone, been trying since dinner.",
+      "source": "user",
+      "service": null,
+      "reported_at": "2026-12-05T20:15:00"
+    },
+    "moment": {
+      "health": [
+        {
+          "service": "auth-service",
+          "status": "degraded",
+          "error_rate_pct": 9.0,
+          "p95_ms": 8000,
+          "since": "2026-12-05T19:30:00",
+          "note": "code-verification requests time out, iOS app only"
+        }
+      ],
+      "deployments": [
+        {
+          "id": "DEP-320",
+          "service": "notification-service",
+          "version": "4.2.1",
+          "at": "2026-12-05T18:00:00",
+          "summary": "SMS template wording update"
+        }
+      ],
+      "open_incidents": [
+        {
+          "id": "INC-181",
+          "title": "OTP verification request times out, iOS app only",
+          "service": "auth-service",
+          "started_at": "2026-12-05T19:30:00",
+          "status": "open",
+          "urgency": "P2",
+          "summary": "Verify-code call times out for members on the iOS app. Android works.",
+          "cause": "",
+          "fix": ""
+        },
+        {
+          "id": "INC-135",
+          "title": "Password reset link opens an expired page",
+          "service": "auth-service",
+          "started_at": "2026-12-05T17:00:00",
+          "status": "open",
+          "urgency": "P3",
+          "summary": "Reset links from emails say 'link expired' for some members.",
+          "cause": "",
+          "fix": ""
+        },
+        {
+          "id": "INC-184",
+          "title": "Saving preferences is slow",
+          "service": "profile-service",
+          "started_at": "2026-12-04T10:00:00",
+          "status": "open",
+          "urgency": "P3",
+          "summary": "Saving partner preferences takes up to 30 seconds.",
+          "cause": "",
+          "fix": ""
+        }
+      ]
+    }
+  },
+  {
+    "id": "S-037",
+    "incident": {
+      "id": "R-037",
+      "text": "WARN synthetic check login-flow state=unknown at 02:14. No error text, no response captured.",
+      "source": "monitoring",
+      "service": "auth-service",
+      "reported_at": "2026-12-11T02:15:00"
+    },
+    "moment": {
+      "health": [],
+      "deployments": [
+        {
+          "id": "DEP-494",
+          "service": "search-service",
+          "version": "2.8.0",
+          "at": "2026-12-10T23:00:00",
+          "summary": "Faster index warm-up"
+        }
+      ],
+      "open_incidents": []
+    }
+  },
+  {
+    "id": "S-038",
+    "incident": {
+      "id": "R-038",
+      "text": "the heart button on someones profile does nothing for me, maybe my phone is old?",
+      "source": "user",
+      "service": "profile-service",
+      "reported_at": "2026-12-04T19:20:00"
+    },
+    "moment": {
+      "health": [
+        {
+          "service": "match-service",
+          "status": "down",
+          "error_rate_pct": 88.0,
+          "p95_ms": 30000,
+          "since": "2026-12-04T19:02:00",
+          "note": "interest requests and daily matches time out; 88% of calls fail"
+        }
+      ],
+      "deployments": [
+        {
+          "id": "DEP-377",
+          "service": "photo-service",
+          "version": "5.1.3",
+          "at": "2026-12-04T18:30:00",
+          "summary": "Changed the size of the thumbnail cache"
+        }
+      ],
+      "open_incidents": []
+    }
+  },
+  {
+    "id": "S-040",
+    "incident": {
+      "id": "R-040",
+      "text": "I got a text with a login code and it says 'Hi Meera' but my name is not Meera. I did not ask for any code today.",
+      "source": "user",
+      "service": "notification-service",
+      "reported_at": "2026-12-16T19:25:00"
+    },
+    "moment": {
+      "health": [
+        {
+          "service": "notification-service",
+          "status": "degraded",
+          "error_rate_pct": 1.8,
+          "p95_ms": 3100,
+          "since": "2026-12-16T18:50:00",
+          "note": "SMS provider retries 3,100 per min, normal 90"
+        }
+      ],
+      "deployments": [
+        {
+          "id": "DEP-346",
+          "service": "notification-service",
+          "version": "6.0.4",
+          "at": "2026-12-16T18:40:00",
+          "summary": "Moved SMS sending to batch mode"
+        }
+      ],
+      "open_incidents": []
+    }
+  },
+  {
+    "id": "S-045",
+    "incident": {
+      "id": "R-045",
+      "text": "This app is a JOKE. Third time I'm writing, my messages just sit there with the little clock and my match thinks I'm ignoring her!! Fix it now or I'm cancelling my plan.",
+      "source": "user",
+      "service": "chat-service",
+      "reported_at": "2026-12-14T21:30:00"
+    },
+    "moment": {
+      "health": [
+        {
+          "service": "chat-service",
+          "status": "degraded",
+          "error_rate_pct": 3.0,
+          "p95_ms": 5200,
+          "since": "2026-12-14T20:40:00",
+          "note": "send acknowledgements delayed on iOS clients"
+        }
+      ],
+      "deployments": [
+        {
+          "id": "DEP-349",
+          "service": "payment-service",
+          "version": "6.3.2",
+          "at": "2026-12-14T15:00:00",
+          "summary": "Added more UPI apps to the list"
+        }
+      ],
+      "open_incidents": [
+        {
+          "id": "INC-152",
+          "title": "Messages stay on 'sending' on iPhone",
+          "service": "chat-service",
+          "started_at": "2026-12-14T20:40:00",
+          "status": "open",
+          "urgency": "P2",
+          "summary": "Messages show the clock icon for 2 to 5 minutes, then arrive. iOS app only.",
+          "cause": "",
+          "fix": ""
+        },
+        {
+          "id": "INC-168",
+          "title": "Upload progress bar stuck at 99%",
+          "service": "photo-service",
+          "started_at": "2026-12-13T11:00:00",
+          "status": "open",
+          "urgency": "P3",
+          "summary": "Photo upload bar stops at 99% though the photo is saved.",
+          "cause": "",
+          "fix": ""
+        }
+      ]
+    }
+  },
+  {
+    "id": "S-046",
+    "incident": {
+      "id": "R-046",
+      "text": "Lots of members say the daily matches page is empty or shows an error since this morning. The first ones wrote in just after 9:45.",
+      "source": "support",
+      "service": "match-service",
+      "reported_at": "2026-12-03T10:20:00"
+    },
+    "moment": {
+      "health": [
+        {
+          "service": "match-service",
+          "status": "degraded",
+          "error_rate_pct": 31.0,
+          "p95_ms": 3400,
+          "since": "2026-12-03T09:46:00",
+          "note": "errors reading the birth date field in profile responses; daily matches and send interest affected"
+        }
+      ],
+      "deployments": [
+        {
+          "id": "DEP-433",
+          "service": "profile-service",
+          "version": "7.4.0",
+          "at": "2026-12-03T09:40:00",
+          "summary": "Birth date is now sent as day-month-year text instead of a number in the profile API"
+        },
+        {
+          "id": "DEP-386",
+          "service": "photo-service",
+          "version": "5.1.2",
+          "at": "2026-12-03T08:55:00",
+          "summary": "Changed thumbnail size"
+        }
+      ],
+      "open_incidents": []
+    }
+  }
+]

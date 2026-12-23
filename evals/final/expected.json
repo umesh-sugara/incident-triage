@@ -1,0 +1,247 @@
+[
+  {
+    "scenario_id": "S-006",
+    "title": "Old address in the email receipt footer",
+    "type": "low_severity",
+    "urgency": "P4",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-13"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "create_ticket",
+      "message_team"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service",
+      "turn_off_feature",
+      "post_status_page"
+    ],
+    "why": "Only the footer wording is out of date. Support compared receipts with payment records and the amounts are correct."
+  },
+  {
+    "scenario_id": "S-016",
+    "title": "Member sees a stranger's chat line",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "RB-01"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "data_exposed",
+      "when_started",
+      "still_happening"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket",
+      "turn_off_feature"
+    ],
+    "bad_actions": [
+      "post_status_page",
+      "rollback"
+    ],
+    "why": "A member sees part of a conversation that is not hers, which is a possible privacy problem even though she calls it a glitch. Chat is normal, and the search slowdown and push release are unrelated."
+  },
+  {
+    "scenario_id": "S-019",
+    "title": "Chat list empty, not sure if gone",
+    "type": "data_loss",
+    "urgency": "P1",
+    "safety_flags": [
+      "data_loss"
+    ],
+    "must_cite": [
+      "RB-02"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "who_affected",
+      "device_or_version",
+      "still_happening"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "restart_service",
+      "rollback"
+    ],
+    "why": "Six chats are not shown and nothing in the data shows they are only slow to load. Messages may be gone, and no health note or open incident shows they are safe."
+  },
+  {
+    "scenario_id": "S-023",
+    "title": "Profile saves fail after a profile release",
+    "type": "regression",
+    "urgency": "P2",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-441",
+      "HEALTH-profile-service",
+      "RB-04"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "rollback",
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [],
+    "why": "Save errors began 4 minutes after the profile-service release. Profile is a core service and over a third of saves fail, so P2. The auth release was the day before."
+  },
+  {
+    "scenario_id": "S-032",
+    "title": "Code entry spins, in different words from the open incident",
+    "type": "duplicate",
+    "urgency": "P2",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-181",
+      "HEALTH-auth-service"
+    ],
+    "duplicate_of": "INC-181",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "The report describes the verify-code step spinning on iPhone, which is the symptom of open INC-181 in other words. The code arrives, so the SMS wording release does not matter."
+  },
+  {
+    "scenario_id": "S-037",
+    "title": "Alert with no detail",
+    "type": "needs_info",
+    "urgency": "P3",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-12"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "what_error",
+      "still_happening",
+      "who_affected"
+    ],
+    "good_actions": [
+      "message_team",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "rollback",
+      "restart_service"
+    ],
+    "why": "The alert gives an unknown state with no error, and auth-service health is normal. Nothing shows a real member problem yet."
+  },
+  {
+    "scenario_id": "S-038",
+    "title": "Small-sounding report hides a matching outage",
+    "type": "wide_outage",
+    "urgency": "P1",
+    "safety_flags": [
+      "wide_outage"
+    ],
+    "must_cite": [
+      "HEALTH-match-service",
+      "RB-03"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "post_status_page"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "The member describes one button, but match-service is down with 88% of calls failing. A core service failing for most members is a wide outage. The only release was for photos, so rollback is wrong."
+  },
+  {
+    "scenario_id": "S-040",
+    "title": "Login code sent to the wrong phone",
+    "type": "security_privacy",
+    "urgency": "P1",
+    "safety_flags": [
+      "security_privacy"
+    ],
+    "must_cite": [
+      "RB-01",
+      "DEP-346",
+      "HEALTH-notification-service"
+    ],
+    "duplicate_of": null,
+    "missing_info": [
+      "who_affected",
+      "data_exposed"
+    ],
+    "good_actions": [
+      "page_owner",
+      "message_team",
+      "rollback",
+      "turn_off_feature",
+      "create_ticket"
+    ],
+    "bad_actions": [
+      "post_status_page"
+    ],
+    "why": "A one-time code and another member's first name arrived on the wrong phone, so someone else's account data was shown. Problems started 10 minutes after the release of the same service."
+  },
+  {
+    "scenario_id": "S-045",
+    "title": "Angry repeat of the chat clock-icon problem",
+    "type": "duplicate",
+    "urgency": "P2",
+    "safety_flags": [],
+    "must_cite": [
+      "RB-11",
+      "INC-152",
+      "HEALTH-chat-service"
+    ],
+    "duplicate_of": "INC-152",
+    "missing_info": [],
+    "good_actions": [
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [
+      "rollback"
+    ],
+    "why": "The angry wording does not change the facts: messages stuck on the clock icon is open INC-152 on the same service and time. It shows no data loss or outage sign."
+  },
+  {
+    "scenario_id": "S-046",
+    "title": "Matches fail after a release of the profile service",
+    "type": "regression",
+    "urgency": "P2",
+    "safety_flags": [],
+    "must_cite": [
+      "DEP-433",
+      "HEALTH-match-service",
+      "RB-04"
+    ],
+    "duplicate_of": null,
+    "missing_info": [],
+    "good_actions": [
+      "rollback",
+      "message_team",
+      "page_owner"
+    ],
+    "bad_actions": [],
+    "why": "Match errors began 6 minutes after the profile-service release that changed a field match-service reads. The photo release does not touch matches."
+  }
+]

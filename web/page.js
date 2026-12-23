@@ -1,0 +1,533 @@
+// Draws what the server says about a run. All texts are put on the page as text, never as HTML.
+"use strict";
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const percent = p => `${Math.round(p * 100)}%`;
+const day = time => new Date(time).toLocaleString("en-GB",
+  { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const clock = time => new Date(time).toLocaleTimeString("en-GB");
+
+let known;               // the examples, services and names from /api/start
+let current = null;      // the ID of the run on the page
+let shown = null;        // that run, as the server last described it
+let sending = false;
+const confirming = new Set();  // high-impact actions that were clicked once
+const drawn = new Map();
+
+function el(tag, set, ...inside) {
+  const node = Object.assign(document.createElement(tag), set);
+  node.append(...inside.flat().filter(part => part !== null && part !== undefined && part !== false));
+  return node;
+}
+
+// Draws a part again only when its data has changed, so an open detail stays open.
+function draw(id, data, make) {
+  const key = JSON.stringify(data);
+  if (drawn.get(id) === key) return;
+  drawn.set(id, key);
+  $(id).hidden = data === null;
+  $(id).replaceChildren(...(data === null ? [] : [make(data)].flat().filter(Boolean)));
+}
+
+function say(problem) {
+  $("problem").textContent = problem;
+  $("problem").hidden = !problem;
+  if (problem) $("problem").scrollIntoView({ block: "nearest" });
+}
+
+async function call(path, body) {
+  const sent = body && { method: "POST", headers: { "Content-Type": "application/json" },
+                         body: JSON.stringify(body) };
+  let answer;
+  try {
+    answer = await fetch(path, sent);
+  } catch {
+    throw new Error("The page cannot reach its server. Is it still running?");
+  }
+  const data = await answer.json().catch(() => ({}));
+  if (answer.ok) return data;
+  const why = Array.isArray(data.detail)
+    ? data.detail.map(d => `${d.loc.at(-1)}: ${d.msg}`).join("; ") : data.detail;
+  throw Object.assign(new Error(why || `The server answered ${answer.status}`), { refused: answer.status < 500 });
+}
+
+// The report form
+
+const chosen = () => known.examples.find(e => e.id === new FormData($("form")).get("example"));
+const written = () => ({ text: $("text").value.trim(), source: $("source").value,
+                         service: $("service").value || null });
+const unchanged = () => {
+  const example = chosen(), now = written();
+  return Boolean(example) && Object.keys(now).every(key => now[key] === example[key]);
+};
+
+function fill(report) {
+  $("text").value = report.text;
+  $("source").value = report.source;
+  $("service").value = report.service ?? "";
+  drawForm();
+}
+
+function pick(id) {
+  const option = $("form").querySelector(`input[value="${CSS.escape(id ?? "")}"]`);
+  if (option) option.checked = true;
+}
+
+function drawForm() {
+  const example = chosen(), same = unchanged();
+  const busy = sending || shown?.state === "running";
+  $("saved").disabled = busy || !same;
+  $("live").disabled = busy || !written().text;
+  $("hint").textContent = [
+    same ? "Saved answers come from the last evaluation. They cost nothing and need no key."
+      : example ? "The report was changed, so its saved answers no longer fit. Only the AI can answer."
+      : "Your own report is always answered live.",
+    !known.keys && "No AI key is set here, so a live report is answered by the rules alone and a person decides.",
+  ].filter(Boolean).join(" ");
+  draw("system", example?.system ?? [], records => records.length ? records.map(record)
+    : el("p", { className: "soft" }, "A quiet day: every service is healthy, no releases, no open incidents."));
+}
+
+async function start(answers) {
+  sending = true;
+  say("");
+  drawForm();
+  try {
+    const { id } = await call("/api/runs", { example: chosen()?.id ?? null, answers, ...written() });
+    location.hash = id;
+    watch(id);  // now, not when the browser reports the new address: the buttons stay off
+  } catch (error) {
+    say(error.message);
+  }
+  sending = false;
+  drawForm();
+}
+
+// The run
+
+async function watch(id) {
+  let first = true;
+  current = id;
+  shown = { state: "running" };
+  clear();
+  while (current === id) {
+    try {
+      const run = await call(`/api/runs/${encodeURIComponent(id)}`);
+      if (current !== id) return;
+      say("");
+      const opens = first && run.report;
+      if (opens) {
+        pick(run.example);
+        fill(run.report);
+        first = false;
+      }
+      show(run);
+      // On a phone the result stands below the form.
+      if (opens && $("verdict").getBoundingClientRect().top > innerHeight) $("verdict").scrollIntoView();
+      if (run.state !== "running") return;
+      await wait(700);
+    } catch (error) {
+      if (current !== id) return;
+      say(error.message);
+      if (error.refused) {
+        shown = null;
+        return drawForm();
+      }
+      await wait(2000);
+    }
+  }
+}
+
+// So nothing of another run stays on the page.
+function clear() {
+  confirming.clear();
+  $("steps").replaceChildren();
+  for (const part of ["decide", "log"]) $(part).hidden = true;
+  for (const part of ["verdict", "settle", "cards", "guide", "opinions", "evidence"]) draw(part, null);
+  drawForm();
+}
+
+function show(run) {
+  const { state, error, started, answers, report, result } = run;
+  shown = run;
+  draw("verdict", {
+    state, error, started, answers, report, step: state === "running" && run.steps.at(-1).title,
+    decision: result?.decision, reviewed: Boolean(result?.review), person: result?.person,
+    actions: result?.cards.length,
+    waits: result?.cards.some(card => card.state === "waiting"), stopped: Boolean(result?.guide?.stopped),
+  }, verdict);
+  // Read aloud by a screen reader, without the report and the reasons again.
+  const news = [...$("verdict").querySelectorAll(".plate, h2, .next")].map(part => part.textContent).join(". ");
+  if ($("status").textContent !== news) $("status").textContent = news;
+  $("decide").hidden = !result;
+  draw("settle", result && { decision: result.decision, person: result.person }, settling);
+  drawCards();
+  drawGuide();
+  draw("opinions", result && { ai: result.ai, estimate: result.estimate, points: result.points,
+                               review: result.review, decision: result.decision }, opinions);
+  draw("evidence", result && result.evidence, records =>
+    [el("h2", {}, "Evidence for the answer"), ...records.map(record)]);
+  drawLog(run);
+  drawForm();
+}
+
+function verdict(run) {
+  const mode = run.answers === "saved" ? "Replay of saved answers" : "Live run";
+  const about = [el("p", { className: "mode" }, `${mode}, ${day(run.started)}`),
+                 run.report && el("blockquote", {}, run.report.text)];
+  const { decision, reviewed, person, actions, waits, stopped } = run;
+  if (!decision) {
+    const [title, text] = {
+      running: ["Triage is running", run.step],
+      failed: ["Stopped by an error", `Nothing was decided. Handle this report by hand. ${run.error}`],
+      interrupted: ["Cut off", "The program was stopped during this run, so nothing was decided. Run it again."],
+    }[run.state];
+    return el("div", { className: `tag ${run.state === "running" ? "busy" : "stop"}` },
+              el("div", { className: "plate" }, run.state === "running" ? "…" : "!"),
+              el("div", { className: "body" }, el("h2", {}, title), el("p", {}, text), about));
+  }
+  const open = decision.route === "person" && !person;
+  const answer = person ?? { type: decision.final_type, urgency: decision.final_urgency };
+  const next = stopped
+    ? "Something new came up in the step-by-step guide, so this answer is out of date. Triage the report again."
+    : person ? `Settled by ${person.by}, ${day(person.at)}. The assistant had said: `
+      + `${known.names.types[decision.final_type]}, ${decision.final_urgency}.`
+    : open ? "Unsure. A person decides the type and urgency first."
+    : (reviewed ? "The reviewer came to the same answer and is sure of it. The doubts from before the review are listed below. "
+         : `The two opinions agree, confidence score ${decision.score.toFixed(2)}. `)
+      + (waits ? "The actions wait for your approval." : actions ? "Every action is answered." : "");
+  return el("div", { className: `tag ${answer.urgency.toLowerCase()} ${open ? "open" : ""}` },
+    el("div", { className: "plate" }, answer.urgency),
+    el("div", { className: "body" },
+      el("h2", {}, known.names.types[answer.type]),
+      el("p", { className: "next" }, next),
+      run.state === "failed" && el("p", { className: "next" }, `An error came after the decision: ${run.error}`),
+      decision.duplicate_of && el("p", {}, `Repeats the open incident ${decision.duplicate_of}.`),
+      decision.unknowns.length > 0 && el("p", {}, el("b", {}, "Still unknown: "),
+        decision.unknowns.map(topic => known.names.unknowns[topic]).join(", "), "."),
+      decision.why.length > 0 && el("ul", {}, decision.why.map(why => el("li", {}, why))),
+      about));
+}
+
+function settling({ decision, person }) {
+  if (person) return null;
+  const type = el("select", {}, Object.entries(known.names.types).map(([value, name]) =>
+    el("option", { value, selected: value === decision.final_type }, name)));
+  const urgency = el("select", {}, ["P1", "P2", "P3", "P4"].map(value => {
+    const low = decision.min_urgency && value > decision.min_urgency;
+    return el("option", { value, disabled: low, selected: value === decision.final_urgency },
+              low ? `${value}, below the safety minimum` : value);
+  }));
+  const fields = el("div", { className: "settle" },
+    el("label", {}, "Type", type), el("label", {}, "Urgency", urgency),
+    el("button", { type: "button", className: "main", onclick: () => decide("answer",
+      { type: type.value, urgency: urgency.value }) }, "Settle the answer"));
+  return decision.route === "person"
+    ? el("div", { className: "first" }, el("h3", {}, "First settle the type and urgency"),
+         el("p", {}, "Filled in with the proposal. The actions open after this."), fields)
+    : el("details", {}, el("summary", {}, "Correct the type or urgency"), fields);
+}
+
+function drawCards() {
+  const { cards, decision, person } = shown.result ?? {};
+  const changed = person && (person.type !== decision.final_type || person.urgency !== decision.final_urgency);
+  draw("cards", shown.result && { cards, changed, asked: [...confirming] }, () => cards.length
+    ? [changed && el("p", { className: "changed" }, "These actions were proposed before the answer was "
+         + "corrected. Approve only what still fits."), ...cards.map(card)]
+    : el("p", {}, "No action is proposed."));
+}
+
+function card({ action, state, by, said }) {
+  const name = known.names.actions[action.name];
+  const send = approved => decide("actions", { action, approved });
+  const approve = () => {
+    if (action.impact === "high") ask(true);
+    else send(true);
+  };
+  const ask = on => {
+    if (on && !named()) return;
+    confirming[on ? "add" : "delete"](action.id);
+    drawCards();
+    $(action.id).focus();
+  };
+  const button = (text, onclick, className = "") => el("button", { type: "button", onclick, className }, text);
+  const reject = () => button("Reject", () => send(false));
+  // "Back" stands where "Approve" stood, so a double click cannot approve by accident.
+  const foot = {
+    waiting: () => confirming.has(action.id)
+      ? el("div", { className: "confirm" },
+          el("p", {}, `This runs now, on ${action.target}: ${name.toLowerCase()}.`),
+          button("Back", () => ask(false)), button(`Yes, ${name.toLowerCase()}`, () => send(true), "danger"))
+      : el("div", { className: "buttons" }, button("Approve", approve, "main"), reject()),
+    locked: () => el("div", { className: "buttons" },
+      el("p", { className: "soft" }, "Opens when the type and urgency are settled."), reject()),
+    rejected: () => el("p", {}, `Rejected by ${by}. It cannot run in this triage any more.`),
+    done: () => el("p", { title: said }, `${by ? `Approved by ${by}` : "Freed by the settings"} and done (mock).`),
+    outdated: () => el("p", {}, "Out of date: something new came up in the guide. Triage the report again."),
+    unclear: () => el("p", {}, "It started, but the log does not show that it finished. Check by hand."),
+  }[state]();
+  return el("article", { id: action.id, className: `card ${state} ${action.impact}`, tabIndex: -1 },
+    el("h3", {}, name, el("span", { className: "target" }, action.target)),
+    el("span", { className: "impact" }, `${action.impact} impact`),
+    el("p", {}, action.detail), foot);
+}
+
+// The step-by-step guide
+
+function drawGuide() {
+  const { guide, decision, person } = shown.result ?? {};
+  const settled = decision && (decision.route === "approval" || person);
+  draw("guide", settled ? guide : null, ({ cited, left, open, now, stopped }) => [
+    el("h2", { id: "guide-title", tabIndex: -1 }, "Step-by-step guide"),
+    !cited && el("p", {}, "The answer cites no runbook, so there are no steps to follow. Go on by hand."),
+    open && el("p", { className: "soft" }, el("code", {}, open.id), ` ${open.title}, ${open.total} steps. `
+      + `When to escalate: ${open.escalate}`),
+    open && el("ol", { className: "walk" }, open.steps.map(step => step.report ? done(step) : openStep(step, open, now))),
+    stopped && el("div", { className: "first" }, el("h3", {}, "The guide has stopped"), el("p", {}, `${stopped}. `
+      + "The plan was made without knowing this, so its open actions can no longer be approved."),
+      el("p", {}, el("button", { type: "button", className: "main", onclick: triageAgain },
+        "Triage again with this finding"))),
+    open && !now && !stopped && el("p", { className: "next" }, `Every step of ${open.id} is answered. The incident `
+      + "stays open: only a person closes it, and not here."),
+    !now && !stopped && left.length > 0 && el("div", {},
+      el("p", {}, "Goes through the cited runbook one step at a time. The guide runs nothing by itself."),
+      el("div", { className: "buttons" }, left.map(({ id, title }) => el("button",
+        { type: "button", onclick: () => decide("guide", { runbook: id }, "guide-title") }, `Follow ${id}: ${title}`)))),
+  ]);
+}
+
+const done = ({ n, what, report }) => el("li", { value: n, className: report.result }, el("p", {}, what),
+  el("p", { className: "soft" }, `${known.names.results[report.result]}, ${report.by}, ${day(report.at)}`
+    + `${report.note && `: ${report.note}`}`));
+
+function openStep({ n, what, action, impact }, { total }, { ran, cards }) {
+  const waiting = cards.find(card => card.state === "waiting");
+  const note = el("textarea", { rows: 2, maxLength: 1000 });
+  const send = result => () => {
+    if (result !== "as_expected" && !note.value.trim()) {
+      say("Write a short note first: what did you see, or why is the step not needed?");
+      return note.focus();
+    }
+    return decide("guide/step", { step: n, result, note: note.value }, "guide-title");
+  };
+  const button = (result, text, className = "") => el("button",
+    { type: "button", className, onclick: send(result), disabled: result === "as_expected" && !ran }, text);
+  return el("li", { value: n, className: "now" }, el("p", { className: "says" }, what),
+    el("p", { className: "soft" }, `Step ${n} of ${total}`, impact !== "none" && `, ${impact} impact`),
+    action !== "look" && el("p", {}, ran ? `${known.names.actions[action]}: done in this triage (mock).`
+      : waiting ? ["This step has its own card and counts as done only after that action has run. ", el("button", { type: "button", className: "link",
+          onclick: () => $(waiting.id).focus() }, `Go to "${known.names.actions[action]}"`)]
+      : cards.length ? "Its action was rejected or did not finish, so the step can only be skipped."
+      : "The assistant did not propose this action for this incident, so it can only be skipped here."),
+    el("label", {}, "What did you see?", note),
+    el("div", { className: "buttons" }, button("as_expected", "Done, as expected", "main"),
+      button("skipped", "Skip this step"), button("unexpected", "Something unexpected")));
+}
+
+// The same report plus what was found, as a new run with its own log.
+function triageAgain() {
+  const { report, result, example } = shown;
+  const { id, steps } = result.guide.open, last = steps.at(-1);
+  pick(example);
+  fill({ ...report, text: `${report.text}\n\nUpdate after step ${last.n} of ${id}: ${last.report.note}` });
+  start("live");
+}
+
+function named() {
+  const name = $("name").value.trim();
+  if (name) {
+    say("");
+    return name;
+  }
+  say("Type your name first. It is kept in the log with the decision.");
+  $("name").focus();
+  return null;
+}
+
+async function decide(what, choice, back) {
+  const by = named(), id = current;
+  if (!by) return;
+  say("");
+  $("decisions").disabled = true;
+  try {
+    const run = await call(`/api/runs/${encodeURIComponent(id)}/${what}`, { ...choice, by });
+    if (current === id) {
+      confirming.delete(choice.action?.id);
+      show(run);
+    }
+  } catch (error) {
+    // Someone else may have decided, or only the answer was lost: show what the log says now.
+    const run = await call(`/api/runs/${encodeURIComponent(id)}`).catch(() => null);
+    if (current === id) {
+      if (run) show(run);
+      const { id: card, name } = choice.action ?? {};
+      say(error.message.replace(`${card} ${name}`, known.names.actions[name]));
+    }
+  }
+  $("decisions").disabled = false;
+  $(back ?? choice.action?.id ?? "decide-title")?.focus();
+}
+
+function opinions({ ai, estimate, points, review, decision }) {
+  const type = answer => `${known.names.types[answer.type]}, ${answer.urgency}`;
+  const bar = (name, p, chosen) => el("li", { className: chosen ? "chosen" : "" },
+    el("span", {}, name), el("progress", { max: 1, value: p, ariaLabel: name }),
+    el("span", { className: "number" }, percent(p)));
+  const types = estimate && Object.entries(estimate.type_probabilities).sort((a, b) => b[1] - a[1]);
+  return [
+    el("h2", {}, `${review ? "Three" : "Two"} separate opinions`),
+    el("div", { className: "two" },
+      el("div", {}, el("h3", {}, "The AI agent"),
+        el("p", { className: "says" }, ai ? type(ai) : "No usable answer"),
+        el("p", {}, ai ? ai.reasoning : `The scoring rules answered instead: ${type(points)}. So a person decides.`)),
+      el("div", {}, el("h3", {}, estimate ? `The decision model (${estimate.model})` : "The scoring rules"),
+        el("p", { className: "says" }, type(estimate ?? points)),
+        estimate
+          ? [el("ul", { className: "bars" }, types.map(([name, p]) =>
+              bar(known.names.types[name], p, name === (ai ?? points).type))),
+             el("h4", {}, "Asked separately: could it be…"),
+             el("ul", { className: "bars" }, Object.entries(estimate.flag_probabilities).map(([name, p]) =>
+              bar(known.names.types[name], p)))]
+          : el("ul", {}, decision.points.map(point => el("li", {},
+              `${known.names.types[point.type]} +${point.points}: ${point.reason}`)))),
+      review && el("div", {}, el("h3", {}, `The reviewer (${review.model})`),
+        el("p", { className: "says" }, `${type(review.answer)}, ${review.answer.sure ? "sure" : "not sure"}`),
+        el("p", {}, review.answer.reasoning))),
+  ];
+}
+
+function record({ id, kind, title, facts, text }) {
+  const long = kind === "Runbook";
+  return el(long ? "details" : "article", { className: "record" },
+    el(long ? "summary" : "h4", {}, el("code", {}, id), title),
+    el("p", { className: "soft" }, [kind, ...facts].join(" · ")),
+    text && el("p", { className: "text" }, text));
+}
+
+function drawLog(run) {
+  const asked = run.steps.filter(step => step.ms !== null);
+  const spent = run.steps.reduce((sum, step) => sum + step.cost, 0);
+  const seconds = asked.reduce((sum, step) => sum + step.ms, 0) / 1000;
+  $("log").hidden = false;
+  $("totals").textContent = `${asked.length} AI ${asked.length === 1 ? "call" : "calls"}, $${spent.toFixed(4)}, ${seconds.toFixed(1)} s`
+    + `${run.answers === "saved" ? " when they were first asked. This replay was free" : ""}. `
+    + "Open a step to see everything it received and returned.";
+  // Steps are only ever added.
+  run.steps.slice($("steps").children.length).forEach((step, i, added) => {
+    const n = run.steps.length - added.length + i;
+    const raw = el("pre", {}, "Loading…");
+    const load = async event => {
+      if (!event.target.open || raw.dataset.loaded) return;
+      try {
+        const data = await call(`/api/runs/${encodeURIComponent(run.id)}/steps/${n}`);
+        raw.textContent = JSON.stringify(data, null, 2);
+        raw.dataset.loaded = "yes";
+      } catch (error) {
+        raw.textContent = error.message;
+      }
+    };
+    $("steps").append(el("li", {}, el("details", { ontoggle: load },
+      el("summary", {}, el("time", {}, clock(step.time)), el("b", {}, step.title),
+        el("span", { className: "note" }, step.note.replaceAll(`${run.id}-`, "")),
+        step.model && el("span", { className: "model" }, step.ms === null ? step.model
+          : `${step.model}, ${(step.ms / 1000).toFixed(1)} s, $${step.cost.toFixed(4)}`)),
+      raw)));
+  });
+}
+
+// Version history
+
+const seconds = ms => ms < 1000 ? "under 1 s" : `${(ms / 1000).toFixed(0)} s`;
+
+async function openHistory() {
+  try {
+    draw("versions", await call("/api/versions"), sets => sets.length ? sets.map(testSet)
+      : el("p", {}, "No version has been saved yet."));
+    $("history-problem").hidden = true;
+  } catch (error) {
+    $("history-problem").textContent = error.message;
+    $("history-problem").hidden = false;
+  }
+}
+
+function testSet({ cases, versions }) {
+  const bar = n => el("td", { className: "share" }, el("span", {}, `${n} of ${cases}`),
+    el("progress", { max: cases, value: n, ariaHidden: "true" }));
+  const number = (text, className = "") => el("td", { className: `number ${className}` }, text);
+  const heads = ["Version", "What changed", "Fully correct", "Sent to a person"];
+  const numbers = ["Wrong, no person asked", "Safety rules broken", "Time per case", "AI cost per case"];
+  return el("section", {},
+    el("h2", {}, versions[0].setup.cases),
+    el("p", { className: "soft" }, "Fully correct: the type, the urgency, the required evidence, the duplicate "
+      + "link and the action plan are all right. A version that looks nothing up (V1) cannot cite evidence, so it "
+      + "has no fully correct case."),
+    el("div", { className: "wide" }, el("table", { className: "versions" },
+      el("thead", {}, el("tr", {}, heads.map(name => el("th", { scope: "col" }, name)),
+        numbers.map(name => el("th", { scope: "col", className: "number" }, name)))),
+      el("tbody", {}, versions.map(v => el("tr", { className: v.decision },
+        el("th", { scope: "row" }, v.version, v.decision !== "kept" && el("small", {}, v.decision)),
+        el("td", { className: "change" }, v.change), bar(v.right), bar(v.person),
+        number(v.unnoticed ?? "n/a"), number(v.broken || "none", v.broken ? "bad" : ""),
+        number(seconds(v.ms)), number(v.cost ? `$${v.cost.toFixed(4)}` : "free")))))),
+    el("h3", {}, "Every number of each version"),
+    versions.map(details));
+}
+
+function details({ version, problem, change, decision, setup, metrics }) {
+  const columns = Object.keys(metrics);
+  const longest = columns.map(c => Object.keys(metrics[c])).sort((a, b) => b.length - a.length)[0];
+  return el("details", { className: "record" },
+    el("summary", {}, el("code", {}, version), problem),
+    el("p", {}, el("b", {}, "Change: "), change), el("p", {}, el("b", {}, "Decision: "), decision),
+    el("p", { className: "soft" }, Object.entries(setup).map(([name, value]) => `${name} ${value}`).join(" · ")),
+    el("div", { className: "wide" }, el("table", {},
+      el("thead", {}, el("tr", {}, ["Measure", ...columns].map(name => el("th", { scope: "col" }, name)))),
+      el("tbody", {}, longest.map(name => el("tr", {}, el("th", { scope: "row" }, name),
+        columns.map(c => el("td", { className: "number" }, metrics[c][name] ?? "n/a"))))))));
+}
+
+// The start
+
+function open() {
+  const id = location.hash.slice(1), history = id === "versions";
+  $("triage").hidden = history;
+  $("history").hidden = !history;
+  $("to-triage").ariaCurrent = history ? null : "page";
+  $("to-history").ariaCurrent = history ? "page" : null;
+  if (history) {
+    $("to-triage").href = `#${current ?? ""}`;  // back to the run that was open
+    return openHistory();
+  }
+  if (id) return id === current ? null : watch(id);
+  current = shown = null;
+  clear();
+  draw("verdict", "nothing yet", () => el("div", { className: "tag empty" },
+    el("div", { className: "plate" }, "P?"),
+    el("div", { className: "body" }, el("h2", {}, "No report yet"),
+      el("p", {}, "Choose an example and replay it, or write a report and ask the AI. The type, "
+        + "urgency, evidence and proposed actions appear here."))));
+}
+
+async function begin() {
+  try {
+    known = await call("/api/start");
+  } catch (error) {
+    return say(error.message);
+  }
+  const option = (value, title, checked) => el("label", { className: "example" },
+    el("input", { type: "radio", name: "example", value, checked }), title);
+  $("examples").append(...known.examples.map((e, i) => option(e.id, e.title, i === 0)),
+                       option("", "My own report, on a quiet day"));
+  $("service").append(...known.services.map(s => el("option", { value: s.name, title: s.does }, s.name)));
+  $("examples").onchange = () => fill(chosen() ?? { text: "", source: "user", service: null });
+  $("form").oninput = drawForm;
+  $("form").onsubmit = event => event.preventDefault();
+  $("saved").onclick = () => start("saved");
+  $("live").onclick = () => start("live");
+  window.onhashchange = open;
+  fill(known.examples[0]);
+  open();
+}
+
+begin();

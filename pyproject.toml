@@ -1,0 +1,22 @@
+[project]
+name = "triage"
+version = "0.1.0"
+description = "AI Incident Triage Assistant: proposes, never acts on its own"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "openai>=3.74.1",
+    "pydantic>=2.11",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.4"]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

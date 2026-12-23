@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incident triage</title>
+  <link rel="stylesheet" href="/page.css">
+  <script src="/page.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Incident triage</h1>
+    <p>Reads one report, looks up the evidence and proposes what to do. High-impact actions always
+      need a person. All tools are mocks: nothing real is touched.</p>
+    <nav aria-label="Pages">
+      <a id="to-triage" href="#">Triage</a>
+      <a id="to-history" href="#versions">Version history</a>
+    </nav>
+  </header>
+  <main id="triage">
+    <form id="form">
+      <h2>Report</h2>
+      <fieldset>
+        <legend>Start from an example, or write your own</legend>
+        <div id="examples"></div>
+      </fieldset>
+      <label>What was reported
+        <textarea id="text" rows="6" maxlength="5000" required></textarea>
+      </label>
+      <div class="pair">
+        <label>Reported by
+          <select id="source">
+            <option value="user">A user</option>
+            <option value="employee">An employee</option>
+            <option value="support">Support</option>
+            <option value="monitoring">Monitoring</option>
+          </select>
+        </label>
+        <label>Service
+          <select id="service"><option value="">Not named</option></select>
+        </label>
+      </div>
+      <div class="buttons">
+        <button type="button" id="saved" class="main">Replay saved answers</button>
+        <button type="button" id="live">Ask the AI now</button>
+      </div>
+      <p id="hint" class="soft"></p>
+      <h3>System data used for this report</h3>
+      <div id="system"></div>
+    </form>
+    <div id="run">
+      <p id="problem" role="alert" hidden></p>
+      <p id="status" role="status" class="unseen"></p>
+      <section id="verdict" aria-label="Result"></section>
+      <section id="decide" aria-labelledby="decide-title" hidden>
+        <h2 id="decide-title" tabindex="-1">Your decision</h2>
+        <fieldset id="decisions">
+          <label class="name">Your name, kept in the log with every decision
+            <input id="name" maxlength="80" autocomplete="off">
+          </label>
+          <div id="settle"></div>
+          <div id="cards"></div>
+        </fieldset>
+      </section>
+      <section id="guide" aria-label="Step-by-step guide" hidden></section>
+      <section id="opinions" hidden></section>
+      <section id="evidence" hidden></section>
+      <section id="log" hidden>
+        <h2>Log of this run</h2>
+        <p id="totals" class="soft"></p>
+        <ol id="steps"></ol>
+      </section>
+    </div>
+  </main>
+  <main id="history" hidden>
+    <p id="history-problem" role="alert" hidden></p>
+    <div id="versions"></div>
+  </main>
+</body>
+</html>

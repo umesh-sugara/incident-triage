@@ -1,0 +1,63 @@
+# Settings a developer can change without touching code.
+# Safety rules and approval for high-impact actions are not settings.
+
+[models]
+# Tried in this order. The next one is used only on an error, a timeout or an invalid result.
+order = [
+  "deepseek-v4.1-flash:1214",
+  "deepseek-v4.1-flash:1017",
+  "glm-5.3-flash",
+  "gemini-3.5-flash-lite",
+]
+timeout_s = 60
+
+[prices]
+# USD per million tokens: input, output. DeepSeek costs half of this outside peak hours.
+"deepseek-v4.1-flash:1214" = [0.30, 1.20]
+"deepseek-v4.1-flash:1017" = [0.30, 1.20]
+"glm-5.3-flash" = [0.15, 0.50]
+"gemini-3.5-flash-lite" = [0.30, 2.50]
+"gemini-decision-2" = [0.10, 0]
+"clef-2" = [0.24, 0]
+"gemini-embedding-2" = [0.20, 0]
+
+[agent]
+# off: rules only (V0). report_only: one AI call that reads only the report (V1).
+# lookups: the AI gets the system data with the report and opens runbooks and past incidents itself.
+mode = "lookups"
+max_steps = 8          # AI calls for one incident, lookups included
+
+[decision_model]
+# Gives the second opinion on every answer, as probabilities. Turned off, the scoring rules do (V2).
+enabled = true
+order = ["gemini-decision-2", "clef-2"]
+timeout_s = 10
+# A person decides if the type of the answer is less probable than this, or if a safety problem is
+# not ruled out with the same certainty. A lower number makes both checks less strict.
+minimum_probability = 0.9
+
+[search]
+# How the agent finds runbooks and past incidents.
+# vectorless: the agent chooses from a list of all of them (the best of the three on the 400 cases).
+# keyword: by shared words. vector: by meaning, with an embedding model; without an answer from that
+# model it falls back to keyword.
+method = "vectorless"
+embedding_model = "gemini-embedding-2"   # only for vector
+timeout_s = 10
+
+[reviewer]
+# A second agent for answers that are not certain enough (minimum_probability above), unless a safety
+# problem is possible. Off: it was slow and saved a person few checks (V5, V5.1).
+enabled = false
+model = "glm-5.3-flash"
+backup_model = "gemini-3.5-flash-lite"   # used if the first answer came from the reviewer's model
+
+[scoring_rules]
+# Used only without an answer from a decision model: the lowest score that needs no person.
+minimum_score = 0.6
+
+[automation]
+# Low-impact actions that may run without approval, and the confidence score they require.
+# An empty list means that a person approves every action.
+allowed_actions = []
+minimum_score = 0.9

@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI Incident Triage Assistant: design</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --paper: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #d1d5db;
+    --frame: #c7c9cf;
+    --node: #ffffff;
+    --node-stroke: #4b5563;
+    --diamond: #2563eb;
+    --diamond-fill: #ffffff;
+    --start-end-stroke: #2563eb;
+    --edge: #2563eb;
+    --edge-cond: #db2777;
+    --edge-finalize: #16a34a;
+    --edge-feedback: #f59e0b;
+    --edge-parallel: #0891b2;
+    --code: #be123c;
+    --univ: #1d4ed8;
+    --prog: #7c3aed;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  header.top { margin-bottom: 22px; }
+  header.top h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -0.01em; }
+  header.top .sub { color: var(--muted); font-size: 13px; }
+
+  .card { background: var(--paper); border: 1px solid var(--frame); border-radius: 14px; padding: 18px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .card .csub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+
+  .frame { border: 2px solid var(--frame); border-radius: 18px; padding: 14px; background: var(--paper); }
+  .frame-title { text-align: center; font-weight: 600; font-size: 16px; margin-bottom: 6px; color: var(--ink); }
+
+  svg .nlabel { fill: var(--ink); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; font-weight: 500; }
+  svg .nlabel-sm { fill: var(--ink); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; }
+  svg .elabel { fill: var(--ink); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-style: italic; }
+  svg .clabel { fill: var(--code); font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 10px; }
+  svg .grouplabel { fill: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+  svg .grouplabel.univ { fill: var(--univ); }
+  svg .grouplabel.prog { fill: var(--prog); }
+  svg .grouplabel.person { fill: var(--edge-finalize); }
+
+  svg .node { fill: var(--node); stroke: var(--node-stroke); stroke-width: 1.4; rx: 10; }
+  svg .node.guard { stroke: var(--edge-feedback); stroke-width: 2; }
+  svg .node.success { stroke: #16a34a; }
+  svg .diamond { fill: var(--diamond-fill); stroke: var(--diamond); stroke-width: 1.6; }
+  svg .startend { fill: #ffffff; stroke: var(--start-end-stroke); stroke-width: 1.6; }
+
+  /* AI = blue frame, code = purple frame, person = green frame, plan steps = grey frame */
+  svg .group-univ { fill: rgba(29,78,216,0.04); stroke: var(--univ); stroke-width: 1.5; stroke-dasharray: 6 4; rx: 14; }
+  svg .group-prog { fill: rgba(124,58,237,0.04); stroke: var(--prog); stroke-width: 1.5; stroke-dasharray: 6 4; rx: 14; }
+  svg .group-person { fill: rgba(22,163,74,0.04); stroke: var(--edge-finalize); stroke-width: 1.5; stroke-dasharray: 6 4; rx: 14; }
+  svg .group-plan { fill: rgba(107,114,128,0.04); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; rx: 14; }
+
+  svg .edge { fill: none; stroke: var(--edge); stroke-width: 1.6; marker-end: url(#arr-blue); }
+  svg .edge-cond { fill: none; stroke: var(--edge-cond); stroke-width: 1.6; marker-end: url(#arr-pink); }
+  svg .edge-finalize { fill: none; stroke: var(--edge-finalize); stroke-width: 1.8; marker-end: url(#arr-green); }
+  svg .edge-feedback { fill: none; stroke: var(--edge-feedback); stroke-width: 1.6; stroke-dasharray: 4 3; marker-end: url(#arr-amber); }
+  svg .edge-parallel { fill: none; stroke: var(--edge-parallel); stroke-width: 1.6; stroke-dasharray: 5 3; marker-end: url(#arr-cyan); }
+  svg .join { marker-end: none; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 12px; border-top: 1px dashed var(--line); margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .legend .item { display: flex; align-items: center; gap: 6px; }
+  .legend .swatch { width: 28px; height: 2px; border-radius: 2px; }
+  .legend .swatch.dashed { border-top: 2px dashed; border-radius: 0; height: 0; }
+  .legend .box { width: 20px; height: 12px; border: 1.5px dashed; border-radius: 4px; }
+
+  .notes { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.6; }
+  .notes b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>AI Incident Triage Assistant: design</h1>
+  <div class="sub">Approved 2026-12-22. ① the parts of the system. ② what we choose and leave out. ③ how we optimize. ④ what happens to one incident. ⑤ from the problem to the final result, version by version.</div>
+</header>
+
+<!-- ==================== NEW: SYSTEM, CHOICES, OPTIMIZATION ==================== -->
+<section class="card" id="system">
+  <h2>① System design: the parts and how they connect</h2>
+  <div class="csub">Everything runs as one program on this computer. AI sits in its own corner: it can read evidence and propose, nothing else.</div>
+  <div class="frame">
+    <div class="frame-title">System design</div>
+    <svg viewBox="0 0 1320 690" width="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arr-blues" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2563eb"/></marker>
+        <marker id="arr-pinks" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#db2777"/></marker>
+        <marker id="arr-greens" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#16a34a"/></marker>
+        <marker id="arr-ambers" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f59e0b"/></marker>
+        <marker id="arr-cyans" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0891b2"/></marker>
+      </defs>
+      <rect class="group-plan" x="30" y="50" width="180" height="200"/>
+      <text class="grouplabel" x="45" y="70">Ways in</text>
+      <rect class="group-person" x="30" y="335" width="180" height="95"/>
+      <text class="grouplabel person" x="45" y="355">Person</text>
+      <rect class="group-plan" x="250" y="15" width="810" height="505"/>
+      <text class="grouplabel" x="265" y="35">One Python app</text>
+      <rect class="group-prog" x="265" y="50" width="270" height="455"/>
+      <text class="grouplabel prog" x="280" y="70">Code: checks, decides</text>
+      <rect class="group-univ" x="610" y="50" width="435" height="285"/>
+      <text class="grouplabel univ" x="625" y="70">AI: looks up, proposes</text>
+      <rect class="group-plan" x="1100" y="50" width="190" height="200"/>
+      <text class="grouplabel" x="1115" y="70">Outside</text>
+      <rect class="group-plan" x="30" y="560" width="1260" height="110"/>
+      <text class="grouplabel" x="45" y="580">Data: plain JSON files on this computer</text>
+      <rect class="node" x="45" y="90" width="150" height="50"/>
+      <text class="nlabel" x="120.0" y="111" text-anchor="middle">Web page</text>
+      <text class="nlabel-sm" x="120.0" y="127" text-anchor="middle">report, reasons, log</text>
+      <rect class="node" x="45" y="180" width="150" height="50"/>
+      <text class="nlabel" x="120.0" y="201" text-anchor="middle">Evaluation run</text>
+      <text class="nlabel-sm" x="120.0" y="217" text-anchor="middle">500 test cases</text>
+      <rect class="node" x="45" y="365" width="150" height="50"/>
+      <text class="nlabel" x="120.0" y="386" text-anchor="middle">Approval card</text>
+      <text class="nlabel-sm" x="120.0" y="402" text-anchor="middle">yes or no, per action</text>
+      <rect class="node guard" x="285" y="90" width="230" height="50"/>
+      <text class="nlabel" x="400.0" y="111" text-anchor="middle">1. Safety rules</text>
+      <text class="nlabel-sm" x="400.0" y="127" text-anchor="middle">minimum urgency, no AI</text>
+      <rect class="node" x="285" y="180" width="230" height="50"/>
+      <text class="nlabel" x="400.0" y="201" text-anchor="middle">3. Check and score</text>
+      <text class="nlabel-sm" x="400.0" y="217" text-anchor="middle">valid result, points with reasons</text>
+      <rect class="node guard" x="285" y="270" width="230" height="50"/>
+      <text class="nlabel" x="400.0" y="291" text-anchor="middle">4. Decide</text>
+      <text class="nlabel-sm" x="400.0" y="307" text-anchor="middle">final urgency, who looks next</text>
+      <rect class="node guard" x="285" y="360" width="230" height="50"/>
+      <text class="nlabel" x="400.0" y="381" text-anchor="middle">6. Approval check, mock tools</text>
+      <text class="nlabel-sm" x="400.0" y="397" text-anchor="middle">runs only the approved action</text>
+      <rect class="node" x="285" y="440" width="230" height="50"/>
+      <text class="nlabel" x="400.0" y="461" text-anchor="middle">Log</text>
+      <text class="nlabel-sm" x="400.0" y="477" text-anchor="middle">every step, time and cost</text>
+      <rect class="node" x="630" y="90" width="170" height="50"/>
+      <text class="nlabel" x="715.0" y="111" text-anchor="middle">2. AI agent</text>
+      <text class="nlabel-sm" x="715.0" y="127" text-anchor="middle">reads, looks up, proposes</text>
+      <rect class="node" x="630" y="270" width="170" height="50"/>
+      <text class="nlabel" x="715.0" y="291" text-anchor="middle">5. Reviewer agent</text>
+      <text class="nlabel-sm" x="715.0" y="307" text-anchor="middle">only when confidence is low</text>
+      <rect class="node" x="870" y="90" width="160" height="50"/>
+      <text class="nlabel" x="950.0" y="111" text-anchor="middle">AI gateway</text>
+      <text class="nlabel-sm" x="950.0" y="127" text-anchor="middle">the only way out</text>
+      <rect class="node" x="870" y="270" width="160" height="50"/>
+      <text class="nlabel" x="950.0" y="291" text-anchor="middle">Read-only search</text>
+      <text class="nlabel-sm" x="950.0" y="307" text-anchor="middle">one of three methods</text>
+      <rect class="node" x="1115" y="90" width="160" height="50"/>
+      <text class="nlabel" x="1195.0" y="111" text-anchor="middle">Ollama cloud</text>
+      <text class="nlabel-sm" x="1195.0" y="127" text-anchor="middle">DeepSeek, then GLM</text>
+      <rect class="node" x="1115" y="185" width="160" height="50"/>
+      <text class="nlabel" x="1195.0" y="206" text-anchor="middle">Google</text>
+      <text class="nlabel-sm" x="1195.0" y="222" text-anchor="middle">Gemini, last in line</text>
+      <rect class="node" x="50" y="602" width="190" height="50"/>
+      <text class="nlabel" x="145.0" y="623" text-anchor="middle">Test cases and results</text>
+      <text class="nlabel-sm" x="145.0" y="639" text-anchor="middle">expected answers, versions</text>
+      <rect class="node" x="300" y="602" width="200" height="50"/>
+      <text class="nlabel" x="400.0" y="623" text-anchor="middle">Run log</text>
+      <text class="nlabel-sm" x="400.0" y="639" text-anchor="middle">one line per step</text>
+      <rect class="node" x="560" y="602" width="190" height="50"/>
+      <text class="nlabel" x="655.0" y="623" text-anchor="middle">Settings</text>
+      <text class="nlabel-sm" x="655.0" y="639" text-anchor="middle">models, threshold, automation</text>
+      <rect class="node" x="820" y="602" width="250" height="50"/>
+      <text class="nlabel" x="945.0" y="623" text-anchor="middle">Evidence, read only</text>
+      <text class="nlabel-sm" x="945.0" y="639" text-anchor="middle">health, deploys, incidents, runbooks</text>
+      <rect class="node" x="1110" y="602" width="165" height="50"/>
+      <text class="nlabel" x="1192.5" y="623" text-anchor="middle">Saved AI answers</text>
+      <text class="nlabel-sm" x="1192.5" y="639" text-anchor="middle">offline demo, free re-scoring</text>
+      <path class="edge" d="M195,115 H283"/>
+      <path class="edge join" d="M195,205 H230 V115"/>
+      <path class="edge" d="M515,115 H628"/>
+      <text class="clabel" x="572" y="107" text-anchor="middle">Incident</text>
+      <path class="edge" d="M650,140 V205 H517"/>
+      <text class="clabel" x="572" y="198" text-anchor="middle">TriageResult</text>
+      <path class="edge" d="M400,230 V268"/>
+      <path class="edge" d="M400,320 V358"/>
+      <text class="clabel" x="408" y="343">Decision</text>
+      <path class="edge" d="M400,410 V438"/>
+      <path class="edge-cond" d="M515,285 H628"/>
+      <text class="elabel" x="572" y="279" text-anchor="middle">if unsure</text>
+      <path class="edge" d="M630,308 H517"/>
+      <text class="elabel" x="572" y="323" text-anchor="middle">2nd answer</text>
+      <path class="edge" d="M285,378 H197"/>
+      <path class="edge-cond" d="M195,400 H283"/>
+      <text class="elabel" x="230" y="415" text-anchor="middle">yes</text>
+      <path class="edge" d="M800,115 H868"/>
+      <path class="edge" d="M800,295 H868"/>
+      <path class="edge join" d="M835,115 V295"/>
+      <path class="edge" d="M1030,105 H1113"/>
+      <path class="edge-cond" d="M1195,140 V183"/>
+      <text class="elabel" x="1203" y="166">all fail</text>
+      <path class="edge-finalize" d="M1030,128 H1080 V627 H1108"/>
+      <text class="elabel" x="1088" y="420">every AI answer is saved</text>
+      <path class="edge" d="M950,600 V322"/>
+      <text class="elabel" x="958" y="480">read only</text>
+      <path class="edge" d="M655,602 V522"/>
+      <path class="edge-finalize" d="M400,490 V600"/>
+      <path class="edge" d="M50,640 H10 V195 H43"/>
+      <path class="edge-finalize" d="M45,215 H20 V614 H48"/>
+      <text class="nlabel-sm" x="630" y="385">Numbers show the order of steps.</text>
+      <text class="nlabel-sm" x="630" y="402">Red words are the data that moves between parts.</text>
+      <text class="nlabel-sm" x="630" y="419">One program: no queue, no separate services.</text>
+    </svg>
+    <div class="legend">
+      <div class="item"><span class="swatch" style="background:#2563eb"></span>data moves</div>
+      <div class="item"><span class="swatch" style="background:#db2777"></span>depends on the answer</div>
+      <div class="item"><span class="swatch" style="background:#16a34a"></span>saved</div>
+      <div class="item"><span class="box" style="border-color:#1d4ed8"></span>AI</div>
+      <div class="item"><span class="box" style="border-color:#7c3aed"></span>code</div>
+      <div class="item"><span class="box" style="border-color:#16a34a"></span>person</div>
+      <div class="item"><span class="box" style="border-color:#f59e0b;border-style:solid"></span>safety gate</div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>Incident</b> is the report. <b>TriageResult</b> is what the AI says. <b>Decision</b> is what the code makes of it. They are stored separately, so anyone can see what the AI said and what the code changed.
+    <b>The expected answers</b> are read only by the evaluation run, never by the AI.
+  </div>
+</section>
+
+<section class="card" id="choices">
+  <h2>② What we choose and what we leave out</h2>
+  <div class="csub">Pick the simplest thing that does the job, and know in advance what would make us change it.</div>
+  <div class="frame">
+    <div class="frame-title">Our choices</div>
+    <svg viewBox="0 0 1320 405" width="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arr-bluec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2563eb"/></marker>
+        <marker id="arr-pinkc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#db2777"/></marker>
+        <marker id="arr-greenc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#16a34a"/></marker>
+        <marker id="arr-amberc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f59e0b"/></marker>
+        <marker id="arr-cyanc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0891b2"/></marker>
+      </defs>
+      <rect class="group-plan" x="30" y="15" width="610" height="375"/>
+      <text class="grouplabel" x="45" y="35">How it is built</text>
+      <rect class="group-plan" x="680" y="15" width="610" height="375"/>
+      <text class="grouplabel" x="695" y="35">How AI is used</text>
+      <text class="elabel" x="155" y="58" text-anchor="middle">we choose</text>
+      <text class="elabel" x="340" y="58" text-anchor="middle">we switch when</text>
+      <text class="elabel" x="525" y="58" text-anchor="middle">not now</text>
+      <rect class="node success" x="50" y="70" width="210" height="50"/>
+      <text class="nlabel" x="155.0" y="91" text-anchor="middle">One Python app</text>
+      <text class="nlabel-sm" x="155.0" y="107" text-anchor="middle">one command starts it</text>
+      <path class="edge-cond" d="M260,95 H418"/>
+      <text class="elabel" x="339" y="88" text-anchor="middle">many incidents at once</text>
+      <rect class="node" x="420" y="70" width="200" height="50"/>
+      <text class="nlabel" x="520.0" y="91" text-anchor="middle">Queue, separate services</text>
+      <text class="nlabel-sm" x="520.0" y="107" text-anchor="middle">more to run, same answer</text>
+      <rect class="node success" x="50" y="148" width="210" height="50"/>
+      <text class="nlabel" x="155.0" y="169" text-anchor="middle">JSON files</text>
+      <text class="nlabel-sm" x="155.0" y="185" text-anchor="middle">open and read, no setup</text>
+      <path class="edge-cond" d="M260,173 H418"/>
+      <text class="elabel" x="339" y="166" text-anchor="middle">several people use it</text>
+      <rect class="node" x="420" y="148" width="200" height="50"/>
+      <text class="nlabel" x="520.0" y="169" text-anchor="middle">Database</text>
+      <text class="nlabel-sm" x="520.0" y="185" text-anchor="middle">setup we do not need yet</text>
+      <rect class="node success" x="50" y="226" width="210" height="50"/>
+      <text class="nlabel" x="155.0" y="247" text-anchor="middle">Search in memory</text>
+      <text class="nlabel-sm" x="155.0" y="263" text-anchor="middle">only a few dozen documents</text>
+      <path class="edge-cond" d="M260,251 H418"/>
+      <text class="elabel" x="339" y="244" text-anchor="middle">thousands of documents</text>
+      <rect class="node" x="420" y="226" width="200" height="50"/>
+      <text class="nlabel" x="520.0" y="247" text-anchor="middle">Vector database</text>
+      <text class="nlabel-sm" x="520.0" y="263" text-anchor="middle">solves a size we do not have</text>
+      <rect class="node success" x="50" y="304" width="210" height="50"/>
+      <text class="nlabel" x="155.0" y="325" text-anchor="middle">Our own agent loop</text>
+      <text class="nlabel-sm" x="155.0" y="341" text-anchor="middle">small, every step explainable</text>
+      <path class="edge-cond" d="M260,329 H418"/>
+      <text class="elabel" x="339" y="322" text-anchor="middle">long, branching work</text>
+      <rect class="node" x="420" y="304" width="200" height="50"/>
+      <text class="nlabel" x="520.0" y="325" text-anchor="middle">Agent framework</text>
+      <text class="nlabel-sm" x="520.0" y="341" text-anchor="middle">hides steps we must explain</text>
+      <text class="elabel" x="805" y="58" text-anchor="middle">we choose</text>
+      <text class="elabel" x="990" y="58" text-anchor="middle">we switch when</text>
+      <text class="elabel" x="1175" y="58" text-anchor="middle">not now</text>
+      <rect class="node success" x="700" y="70" width="210" height="50"/>
+      <text class="nlabel" x="805.0" y="91" text-anchor="middle">One agent, then a reviewer</text>
+      <text class="nlabel-sm" x="805.0" y="107" text-anchor="middle">reviewer only when unsure</text>
+      <path class="edge-cond" d="M910,95 H1068"/>
+      <text class="elabel" x="989" y="88" text-anchor="middle">if the numbers prove it</text>
+      <rect class="node" x="1070" y="70" width="200" height="50"/>
+      <text class="nlabel" x="1170.0" y="91" text-anchor="middle">Team of agents</text>
+      <text class="nlabel-sm" x="1170.0" y="107" text-anchor="middle">more cost, harder to test</text>
+      <rect class="node success" x="700" y="148" width="210" height="50"/>
+      <text class="nlabel" x="805.0" y="169" text-anchor="middle">Points with reasons</text>
+      <text class="nlabel-sm" x="805.0" y="185" text-anchor="middle">every point is explained</text>
+      <path class="edge-cond" d="M910,173 H1068"/>
+      <text class="elabel" x="989" y="166" text-anchor="middle">real labelled history</text>
+      <rect class="node" x="1070" y="148" width="200" height="50"/>
+      <text class="nlabel" x="1170.0" y="169" text-anchor="middle">Trained model</text>
+      <text class="nlabel-sm" x="1170.0" y="185" text-anchor="middle">needs data we do not have</text>
+      <rect class="node success" x="700" y="226" width="210" height="50"/>
+      <text class="nlabel" x="805.0" y="247" text-anchor="middle">Ready AI models by API</text>
+      <text class="nlabel-sm" x="805.0" y="263" text-anchor="middle">four in order, next on failure</text>
+      <path class="edge-cond" d="M910,251 H1068"/>
+      <text class="elabel" x="989" y="244" text-anchor="middle">data must stay inside</text>
+      <rect class="node" x="1070" y="226" width="200" height="50"/>
+      <text class="nlabel" x="1170.0" y="247" text-anchor="middle">Own hosted model</text>
+      <text class="nlabel-sm" x="1170.0" y="263" text-anchor="middle">too big for this laptop</text>
+      <rect class="node success" x="700" y="304" width="210" height="50"/>
+      <text class="nlabel" x="805.0" y="325" text-anchor="middle">Person approves</text>
+      <text class="nlabel-sm" x="805.0" y="341" text-anchor="middle">default for every action</text>
+      <path class="edge-cond" d="M910,329 H1068"/>
+      <text class="elabel" x="989" y="322" text-anchor="middle">low impact, by setting</text>
+      <rect class="node" x="1070" y="304" width="200" height="50"/>
+      <text class="nlabel" x="1170.0" y="325" text-anchor="middle">Automatic action</text>
+      <text class="nlabel-sm" x="1170.0" y="341" text-anchor="middle">never for high impact</text>
+    </svg>
+    <div class="legend">
+      <div class="item"><span class="box" style="border-color:#16a34a;border-style:solid"></span>chosen</div>
+      <div class="item"><span class="box" style="border-color:#4b5563;border-style:solid"></span>not now</div>
+      <div class="item"><span class="swatch" style="background:#db2777"></span>what would make us switch</div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>Why this order:</b> the brief asks for a small, working slice in 2 hours. Every extra part has to be built, tested and explained.
+  </div>
+</section>
+
+<section class="card" id="optimize">
+  <h2>③ How we optimize</h2>
+  <div class="csub">First make it right, then measure, then make it faster and cheaper. An optimization stays only if the answers do not get worse.</div>
+  <div class="frame">
+    <div class="frame-title">Spend AI time and money only where it helps</div>
+    <svg viewBox="0 0 1320 580" width="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arr-blueo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2563eb"/></marker>
+        <marker id="arr-pinko" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#db2777"/></marker>
+        <marker id="arr-greeno" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#16a34a"/></marker>
+        <marker id="arr-ambero" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f59e0b"/></marker>
+        <marker id="arr-cyano" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0891b2"/></marker>
+      </defs>
+      <rect class="group-plan" x="30" y="15" width="1260" height="265"/>
+      <text class="grouplabel" x="45" y="35">When one incident runs</text>
+      <ellipse class="startend" cx="92" cy="110" rx="42" ry="22"/>
+      <text class="nlabel" x="92" y="114" text-anchor="middle">Report</text>
+      <rect class="node guard" x="170" y="85" width="150" height="50"/>
+      <text class="nlabel" x="245.0" y="106" text-anchor="middle">Rules run first</text>
+      <text class="nlabel-sm" x="245.0" y="122" text-anchor="middle">free, instant, no AI</text>
+      <rect class="node" x="355" y="85" width="170" height="50"/>
+      <text class="nlabel" x="440.0" y="106" text-anchor="middle">Code gets the basics</text>
+      <text class="nlabel-sm" x="440.0" y="122" text-anchor="middle">before the AI starts</text>
+      <rect class="node" x="590" y="50" width="140" height="34"/>
+      <text class="nlabel" x="660.0" y="71.0" text-anchor="middle">Service health</text>
+      <rect class="node" x="590" y="93" width="140" height="34"/>
+      <text class="nlabel" x="660.0" y="114.0" text-anchor="middle">Deployments</text>
+      <rect class="node" x="590" y="136" width="140" height="34"/>
+      <text class="nlabel" x="660.0" y="157.0" text-anchor="middle">Past incidents</text>
+      <rect class="node" x="790" y="85" width="170" height="50"/>
+      <text class="nlabel" x="875.0" y="106" text-anchor="middle">AI agent</text>
+      <text class="nlabel-sm" x="875.0" y="122" text-anchor="middle">short extracts, step limit</text>
+      <polygon class="diamond" points="992,110 1040,78 1088,110 1040,142"/>
+      <text class="nlabel-sm" x="1040" y="113" text-anchor="middle">confident?</text>
+      <rect class="node" x="1130" y="85" width="140" height="50"/>
+      <text class="nlabel" x="1200.0" y="106" text-anchor="middle">Person approves</text>
+      <text class="nlabel-sm" x="1200.0" y="122" text-anchor="middle">never skipped for speed</text>
+      <rect class="node" x="955" y="205" width="170" height="50"/>
+      <text class="nlabel" x="1040.0" y="226" text-anchor="middle">Reviewer agent</text>
+      <text class="nlabel-sm" x="1040.0" y="242" text-anchor="middle">extra cost only here</text>
+      <path class="edge" d="M134,110 H168"/>
+      <path class="edge" d="M320,110 H353"/>
+      <path class="edge-parallel" d="M525,110 H588"/>
+      <path class="edge-parallel" d="M555,110 V67 H588"/>
+      <path class="edge-parallel" d="M555,110 V153 H588"/>
+      <path class="edge" d="M730,110 H788"/>
+      <path class="edge join" d="M730,67 H758 V110"/>
+      <path class="edge join" d="M730,153 H758 V110"/>
+      <path class="edge" d="M960,110 H990"/>
+      <path class="edge-cond" d="M1088,110 H1128"/>
+      <text class="elabel" x="1106" y="104" text-anchor="middle">yes</text>
+      <path class="edge-cond" d="M1040,142 V203"/>
+      <text class="elabel" x="1048" y="178">no</text>
+      <path class="edge" d="M1125,230 H1200 V137"/>
+      <text class="elabel" x="555" y="200" text-anchor="middle">all three at the same time</text>
+      <rect class="group-plan" x="30" y="310" width="1260" height="255"/>
+      <text class="grouplabel" x="45" y="330">When we test a change</text>
+      <rect class="node" x="60" y="390" width="130" height="50"/>
+      <text class="nlabel" x="125.0" y="411" text-anchor="middle">One change</text>
+      <text class="nlabel-sm" x="125.0" y="427" text-anchor="middle">one at a time</text>
+      <polygon class="diamond" points="228,415 290,375 352,415 290,455"/>
+      <text class="nlabel-sm" x="290" y="412" text-anchor="middle">needs new</text>
+      <text class="nlabel-sm" x="290" y="424" text-anchor="middle">AI answers?</text>
+      <rect class="node" x="420" y="390" width="150" height="50"/>
+      <text class="nlabel" x="495.0" y="411" text-anchor="middle">40 quick cases</text>
+      <text class="nlabel-sm" x="495.0" y="427" text-anchor="middle">one per scenario</text>
+      <polygon class="diamond" points="618,415 670,381 722,415 670,449"/>
+      <text class="nlabel-sm" x="670" y="418" text-anchor="middle">looks good?</text>
+      <rect class="node" x="790" y="390" width="200" height="50"/>
+      <text class="nlabel" x="890.0" y="411" text-anchor="middle">All 400 cases</text>
+      <text class="nlabel-sm" x="890.0" y="427" text-anchor="middle">several at once, cheaper hours</text>
+      <rect class="node success" x="1080" y="390" width="180" height="50"/>
+      <text class="nlabel" x="1170.0" y="411" text-anchor="middle">Record the version</text>
+      <text class="nlabel-sm" x="1170.0" y="427" text-anchor="middle">numbers, time, cost</text>
+      <rect class="node" x="420" y="490" width="200" height="50"/>
+      <text class="nlabel" x="520.0" y="511" text-anchor="middle">Score the saved answers again</text>
+      <text class="nlabel-sm" x="520.0" y="527" text-anchor="middle">no AI call, so free</text>
+      <path class="edge" d="M190,415 H226"/>
+      <path class="edge-cond" d="M352,415 H418"/>
+      <text class="elabel" x="382" y="409" text-anchor="middle">yes</text>
+      <path class="edge-cond" d="M290,455 V515 H418"/>
+      <text class="elabel" x="298" y="480">no</text>
+      <path class="edge" d="M570,415 H616"/>
+      <path class="edge-cond" d="M722,415 H788"/>
+      <text class="elabel" x="752" y="409" text-anchor="middle">yes</text>
+      <path class="edge-feedback" d="M670,381 V355 H125 V388"/>
+      <text class="elabel" x="480" y="349" text-anchor="middle">no: undo the change</text>
+      <path class="edge-finalize" d="M990,415 H1078"/>
+      <path class="edge-finalize" d="M620,515 H1170 V442"/>
+    </svg>
+    <div class="legend">
+      <div class="item"><span class="swatch" style="background:#2563eb"></span>next step</div>
+      <div class="item"><span class="swatch dashed" style="border-color:#0891b2"></span>at the same time</div>
+      <div class="item"><span class="swatch" style="background:#db2777"></span>depends on the answer</div>
+      <div class="item"><span class="swatch dashed" style="border-color:#f59e0b"></span>goes back</div>
+      <div class="item"><span class="swatch" style="background:#16a34a"></span>recorded</div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>"Code gets the basics"</b> comes in at V4.1, after the plain agent's numbers are recorded, so the difference in time, cost and correct answers can be shown.
+    <b>Never optimized away:</b> safety rules, approval, checks and the log.
+    <b>A real incident never reuses a saved answer:</b> the same words can arrive when the services are in a different state. Saved answers are reused only in tests and the labelled offline demo.
+  </div>
+</section>
+
+<!-- ==================== ONE INCIDENT ==================== -->
+<section class="card" id="flow">
+  <h2>④ One incident, from report to action</h2>
+  <div class="csub">AI reads and proposes. Code checks and has the final say on safety. When confidence is low, a second AI reviews. A person approves.</div>
+  <div class="frame">
+    <div class="frame-title">How one incident flows</div>
+    <svg viewBox="0 0 1320 880" width="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arr-blue"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2563eb"/></marker>
+        <marker id="arr-pink"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#db2777"/></marker>
+        <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#16a34a"/></marker>
+        <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f59e0b"/></marker>
+        <marker id="arr-cyan"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0891b2"/></marker>
+      </defs>
+
+      <!-- frames -->
+      <rect class="group-prog" x="130" y="20" width="230" height="150"/>
+      <text class="grouplabel prog" x="145" y="40">Code: safety first</text>
+      <rect class="group-univ" x="400" y="20" width="890" height="230"/>
+      <text class="grouplabel univ" x="415" y="40">AI: looks up and proposes</text>
+      <rect class="group-prog" x="30" y="300" width="1260" height="260"/>
+      <text class="grouplabel prog" x="420" y="322">Code: checks and decides</text>
+      <rect class="group-person" x="30" y="600" width="1260" height="175"/>
+      <text class="grouplabel person" x="45" y="620">Person: approves</text>
+
+      <!-- start + safety -->
+      <ellipse class="startend" cx="70" cy="110" rx="42" ry="22"/>
+      <text class="nlabel" x="70" y="114" text-anchor="middle">Report</text>
+      <rect class="node guard" x="150" y="85" width="190" height="50"/>
+      <text class="nlabel" x="245" y="106" text-anchor="middle">Safety rules</text>
+      <text class="nlabel-sm" x="245" y="122" text-anchor="middle">set the minimum urgency</text>
+      <line class="edge" x1="112" y1="110" x2="148" y2="110"/>
+
+      <!-- AI loop -->
+      <rect class="node" x="420" y="85" width="160" height="50"/>
+      <text class="nlabel" x="500" y="106" text-anchor="middle">AI agent</text>
+      <text class="nlabel-sm" x="500" y="122" text-anchor="middle">reads the report</text>
+      <line class="edge" x1="340" y1="110" x2="418" y2="110"/>
+
+      <polygon class="diamond" points="650,110 710,75 770,110 710,145"/>
+      <text class="nlabel-sm" x="710" y="107" text-anchor="middle">more facts</text>
+      <text class="nlabel-sm" x="710" y="119" text-anchor="middle">needed?</text>
+      <line class="edge" x1="580" y1="110" x2="648" y2="110"/>
+
+      <rect class="node" x="850" y="75" width="290" height="70"/>
+      <text class="nlabel" x="995" y="96" text-anchor="middle">Read-only lookups</text>
+      <text class="nlabel-sm" x="995" y="114" text-anchor="middle">service health, deployments, past incidents, runbooks</text>
+      <text class="nlabel-sm" x="995" y="130" text-anchor="middle">search: keyword, vectorless or vector</text>
+      <line class="edge-cond" x1="770" y1="110" x2="848" y2="110"/>
+      <text class="elabel" x="796" y="104">yes</text>
+      <path class="edge-feedback" d="M995,75 V58 H500 V83"/>
+      <text class="elabel" x="690" y="53">result goes back to the agent</text>
+
+      <rect class="node" x="480" y="180" width="210" height="50"/>
+      <text class="nlabel" x="585" y="200" text-anchor="middle">One JSON result</text>
+      <text class="nlabel-sm" x="585" y="217" text-anchor="middle">type, urgency, proof, unknowns, actions</text>
+      <path class="edge-cond" d="M710,145 V205 H692"/>
+      <text class="elabel" x="716" y="180">no</text>
+
+      <!-- result to checks -->
+      <path class="edge" d="M585,230 V268 H135 V363"/>
+
+      <!-- checks -->
+      <rect class="node guard" x="50" y="365" width="170" height="60"/>
+      <text class="nlabel" x="135" y="385" text-anchor="middle">Check the result</text>
+      <text class="nlabel-sm" x="135" y="401" text-anchor="middle">fields valid, documents real,</text>
+      <text class="nlabel-sm" x="135" y="414" text-anchor="middle">needed lookups done</text>
+      <polygon class="diamond" points="245,395 290,363 335,395 290,427"/>
+      <text class="nlabel-sm" x="290" y="399" text-anchor="middle">valid?</text>
+      <line class="edge" x1="220" y1="395" x2="243" y2="395"/>
+
+      <!-- retry loop -->
+      <path class="edge-feedback" d="M290,427 V465 H20 V190 H445 V137"/>
+      <text class="elabel" x="60" y="459">no: one retry, then the next AI model</text>
+
+      <!-- failure bus to a person -->
+      <path class="edge-cond" d="M290,363 V284 H1306 V685 H1277"/>
+      <text class="elabel" x="298" y="350">all 4 models failed</text>
+      <path class="edge-cond join" d="M748,123 V284"/>
+      <text class="elabel" x="756" y="240">step limit reached</text>
+
+      <!-- score, decide -->
+      <rect class="node" x="400" y="365" width="190" height="60"/>
+      <text class="nlabel" x="495" y="385" text-anchor="middle">Points score</text>
+      <text class="nlabel-sm" x="495" y="401" text-anchor="middle">second opinion, with a</text>
+      <text class="nlabel-sm" x="495" y="414" text-anchor="middle">reason for every point</text>
+      <line class="edge-cond" x1="335" y1="395" x2="398" y2="395"/>
+      <text class="elabel" x="355" y="389">yes</text>
+
+      <rect class="node guard" x="650" y="365" width="210" height="60"/>
+      <text class="nlabel" x="755" y="385" text-anchor="middle">Set the urgency</text>
+      <text class="nlabel-sm" x="755" y="401" text-anchor="middle">higher of safety minimum and AI,</text>
+      <text class="nlabel-sm" x="755" y="414" text-anchor="middle">never lower</text>
+      <line class="edge" x1="590" y1="395" x2="648" y2="395"/>
+
+      <polygon class="diamond" points="925,395 1000,350 1075,395 1000,440"/>
+      <text class="nlabel-sm" x="1000" y="392" text-anchor="middle">AI sure, and</text>
+      <text class="nlabel-sm" x="1000" y="405" text-anchor="middle">score agrees?</text>
+      <line class="edge" x1="860" y1="395" x2="923" y2="395"/>
+
+      <!-- reviewer, only when confidence is low -->
+      <rect class="group-univ" x="1108" y="335" width="176" height="104"/>
+      <text class="grouplabel univ" x="1120" y="354">AI: second look</text>
+      <rect class="node" x="1120" y="365" width="152" height="60"/>
+      <text class="nlabel" x="1196" y="385" text-anchor="middle">Reviewer agent</text>
+      <text class="nlabel-sm" x="1196" y="401" text-anchor="middle">different AI model, not</text>
+      <text class="nlabel-sm" x="1196" y="414" text-anchor="middle">shown the first answer</text>
+      <line class="edge-cond" x1="1075" y1="395" x2="1118" y2="395"/>
+      <text class="elabel" x="1082" y="389">no</text>
+      <polygon class="diamond" points="1111,505 1196,463 1281,505 1196,547"/>
+      <text class="nlabel-sm" x="1196" y="502" text-anchor="middle">both agree, and no</text>
+      <text class="nlabel-sm" x="1196" y="515" text-anchor="middle">safety flag?</text>
+      <line class="edge" x1="1196" y1="425" x2="1196" y2="461"/>
+      <text class="nlabel-sm" x="420" y="500">Low confidence means any one of these: the AI says it is unsure, the points score</text>
+      <text class="nlabel-sm" x="420" y="516">is below the threshold in config.toml, or the AI and the points score disagree.</text>
+
+      <!-- person -->
+      <path class="edge-cond" d="M1196,547 V653"/>
+      <text class="elabel" x="1204" y="590">no</text>
+      <path class="edge-cond" d="M1111,505 H1050 V653"/>
+      <text class="elabel" x="1058" y="590">yes</text>
+      <path class="edge-cond" d="M1000,440 V653"/>
+      <text class="elabel" x="974" y="590">yes</text>
+
+      <rect class="node success" x="1130" y="655" width="145" height="60"/>
+      <text class="nlabel" x="1202" y="675" text-anchor="middle">Person decides</text>
+      <text class="nlabel-sm" x="1202" y="691" text-anchor="middle">type and urgency,</text>
+      <text class="nlabel-sm" x="1202" y="704" text-anchor="middle">sees both answers</text>
+
+      <rect class="node success" x="905" y="655" width="190" height="60"/>
+      <text class="nlabel" x="1000" y="675" text-anchor="middle">Approval card</text>
+      <text class="nlabel-sm" x="1000" y="691" text-anchor="middle">one exact action at a time</text>
+      <text class="nlabel-sm" x="1000" y="704" text-anchor="middle">high impact: always asked</text>
+      <line class="edge" x1="1130" y1="685" x2="1097" y2="685"/>
+
+      <polygon class="diamond" points="750,685 800,653 850,685 800,717"/>
+      <text class="nlabel-sm" x="800" y="689" text-anchor="middle">approved?</text>
+      <line class="edge" x1="905" y1="685" x2="852" y2="685"/>
+      <path class="edge-cond" d="M800,717 V813"/>
+      <text class="elabel" x="808" y="760">no: nothing runs</text>
+
+      <rect class="node" x="530" y="655" width="160" height="60"/>
+      <text class="nlabel" x="610" y="675" text-anchor="middle">Mock tool runs</text>
+      <text class="nlabel-sm" x="610" y="691" text-anchor="middle">for example: create ticket,</text>
+      <text class="nlabel-sm" x="610" y="704" text-anchor="middle">page the service owner</text>
+      <line class="edge-cond" x1="750" y1="685" x2="692" y2="685"/>
+      <text class="elabel" x="712" y="679">yes</text>
+      <path class="edge-finalize" d="M610,715 V813"/>
+      <text class="elabel" x="618" y="760">saved</text>
+
+      <rect class="node success" x="290" y="655" width="180" height="60"/>
+      <text class="nlabel" x="380" y="675" text-anchor="middle">Step guide</text>
+      <text class="nlabel-sm" x="380" y="691" text-anchor="middle">one runbook step at a time,</text>
+      <text class="nlabel-sm" x="380" y="704" text-anchor="middle">the person does it</text>
+      <line class="edge" x1="530" y1="685" x2="472" y2="685"/>
+
+      <polygon class="diamond" points="145,685 200,650 255,685 200,720"/>
+      <text class="nlabel-sm" x="200" y="682" text-anchor="middle">result as</text>
+      <text class="nlabel-sm" x="200" y="694" text-anchor="middle">expected?</text>
+      <line class="edge" x1="290" y1="685" x2="257" y2="685"/>
+      <path class="edge-feedback" d="M200,650 V635 H380 V653"/>
+      <text class="elabel" x="240" y="630">yes: next step</text>
+
+      <ellipse class="startend" cx="80" cy="685" rx="42" ry="22"/>
+      <text class="nlabel" x="80" y="689" text-anchor="middle">Done</text>
+      <line class="edge-finalize" x1="145" y1="685" x2="124" y2="685"/>
+
+      <path class="edge-feedback" d="M200,720 V758 H8 V62 H245 V83"/>
+      <text class="elabel" x="40" y="752">no: triage it again</text>
+
+      <!-- log -->
+      <rect class="node" x="30" y="815" width="1260" height="44"/>
+      <text class="nlabel" x="660" y="834" text-anchor="middle">Log file</text>
+      <text class="nlabel-sm" x="660" y="850" text-anchor="middle">every lookup, reason, score, approval and result, from start to end</text>
+    </svg>
+
+    <div class="legend">
+      <div class="item"><span class="swatch" style="background:#2563eb"></span>next step</div>
+      <div class="item"><span class="swatch" style="background:#db2777"></span>depends on the answer</div>
+      <div class="item"><span class="swatch dashed" style="border-color:#f59e0b"></span>goes back and repeats</div>
+      <div class="item"><span class="swatch" style="background:#16a34a"></span>saved or finished</div>
+      <div class="item"><span class="box" style="border-color:#1d4ed8"></span>AI</div>
+      <div class="item"><span class="box" style="border-color:#7c3aed"></span>code</div>
+      <div class="item"><span class="box" style="border-color:#16a34a"></span>person</div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>The reviewer is added last (V5)</b> and stays only if the numbers support it. Without it, low-confidence cases go straight to a person.
+    <b>Low impact</b> (ticket, message, page the owner): asked by default; a setting can make it automatic.
+    <b>High impact</b> (rollback, restart, turn off a feature, status page): always asked.
+    <b>Close an incident or lower its urgency:</b> no such tool exists.
+  </div>
+</section>
+
+<!-- ==================== CARD 2 ==================== -->
+<section class="card" id="journey">
+  <h2>⑤ From the problem to the final result</h2>
+  <div class="csub">Break the problem into questions, start with the simplest version, add one thing at a time, and show what each step changed. The numbers will come from real runs; none exist yet.</div>
+  <div class="frame">
+    <div class="frame-title">How the system gets better, version by version</div>
+    <svg viewBox="0 0 1320 725" width="100%" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arr-blue2"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2563eb"/></marker>
+        <marker id="arr-pink2"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#db2777"/></marker>
+        <marker id="arr-green2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#16a34a"/></marker>
+        <marker id="arr-amber2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f59e0b"/></marker>
+        <marker id="arr-cyan2"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0891b2"/></marker>
+      </defs>
+
+      <!-- frames -->
+      <rect class="group-plan" x="25" y="78" width="1265" height="130"/>
+      <text class="grouplabel" x="172" y="97">Five questions</text>
+      <rect class="group-plan" x="25" y="235" width="1265" height="107"/>
+      <text class="grouplabel" x="42" y="256">Our data</text>
+      <rect class="group-plan" x="25" y="368" width="1265" height="202"/>
+      <text class="grouplabel" x="280" y="388">Versions: one main change each</text>
+
+      <!-- problem -->
+      <ellipse class="startend" cx="655" cy="32" rx="42" ry="22"/>
+      <text class="nlabel" x="655" y="36" text-anchor="middle">Problem</text>
+      <path class="edge-parallel" d="M655,54 V66 H155 V106"/>
+      <path class="edge-parallel" d="M655,54 V66 H405 V106"/>
+      <path class="edge-parallel" d="M655,54 V106"/>
+      <path class="edge-parallel" d="M655,54 V66 H905 V106"/>
+      <path class="edge-parallel" d="M655,54 V66 H1155 V106"/>
+
+      <rect class="node" x="40" y="108" width="230" height="86"/>
+      <text class="nlabel" x="155" y="131" text-anchor="middle">1. What is it? How urgent?</text>
+      <text class="nlabel-sm" x="155" y="153" text-anchor="middle">measure: type, urgency, false P1 alarms</text>
+      <text class="nlabel-sm" x="155" y="172" text-anchor="middle">compare: points, AI call, agent, reviewer</text>
+
+      <rect class="node" x="290" y="108" width="230" height="86"/>
+      <text class="nlabel" x="405" y="131" text-anchor="middle">2. What is the evidence?</text>
+      <text class="nlabel-sm" x="405" y="153" text-anchor="middle">measure: right document in top 3</text>
+      <text class="nlabel-sm" x="405" y="172" text-anchor="middle">compare: keyword, vectorless, vector</text>
+
+      <rect class="node" x="540" y="108" width="230" height="86"/>
+      <text class="nlabel" x="655" y="131" text-anchor="middle">3. What is still unknown?</text>
+      <text class="nlabel-sm" x="655" y="153" text-anchor="middle">measure: missing info identified</text>
+      <text class="nlabel-sm" x="655" y="172" text-anchor="middle">compare: one AI call, agent</text>
+
+      <rect class="node" x="790" y="108" width="230" height="86"/>
+      <text class="nlabel" x="905" y="131" text-anchor="middle">4. What should happen next?</text>
+      <text class="nlabel-sm" x="905" y="153" text-anchor="middle">measure: acceptable action plan</text>
+      <text class="nlabel-sm" x="905" y="172" text-anchor="middle">compare: fixed action per type, AI's choice</text>
+
+      <rect class="node guard" x="1040" y="108" width="230" height="86"/>
+      <text class="nlabel" x="1155" y="131" text-anchor="middle">5. What must never happen?</text>
+      <text class="nlabel-sm" x="1155" y="153" text-anchor="middle">measure: safety rule violations</text>
+      <text class="nlabel-sm" x="1155" y="172" text-anchor="middle">compare: AI alone, AI plus code</text>
+
+      <!-- data -->
+      <path class="edge" d="M655,194 V221 H170 V273"/>
+      <rect class="node" x="40" y="275" width="190" height="50"/>
+      <text class="nlabel" x="135" y="296" text-anchor="middle">50 scenarios</text>
+      <text class="nlabel-sm" x="135" y="312" text-anchor="middle">with expected answers</text>
+      <rect class="node success" x="280" y="275" width="180" height="50"/>
+      <text class="nlabel" x="370" y="296" text-anchor="middle">Second AI checks</text>
+      <text class="nlabel-sm" x="370" y="312" text-anchor="middle">all 50 answers</text>
+      <rect class="node" x="510" y="275" width="180" height="50"/>
+      <text class="nlabel" x="600" y="296" text-anchor="middle">500 cases</text>
+      <text class="nlabel-sm" x="600" y="312" text-anchor="middle">10 wordings of each</text>
+      <polygon class="diamond" points="740,300 790,270 840,300 790,330"/>
+      <text class="nlabel-sm" x="790" y="298" text-anchor="middle">split by</text>
+      <text class="nlabel-sm" x="790" y="310" text-anchor="middle">scenario</text>
+      <rect class="node" x="905" y="275" width="160" height="50"/>
+      <text class="nlabel" x="985" y="296" text-anchor="middle">400 to build on</text>
+      <text class="nlabel-sm" x="985" y="312" text-anchor="middle">40 scenarios</text>
+      <rect class="node guard" x="1110" y="275" width="165" height="50"/>
+      <text class="nlabel" x="1192" y="296" text-anchor="middle">100 kept closed</text>
+      <text class="nlabel-sm" x="1192" y="312" text-anchor="middle">10 other scenarios</text>
+      <line class="edge" x1="230" y1="300" x2="278" y2="300"/>
+      <line class="edge" x1="460" y1="300" x2="508" y2="300"/>
+      <line class="edge" x1="690" y1="300" x2="738" y2="300"/>
+      <line class="edge-cond" x1="840" y1="300" x2="903" y2="300"/>
+      <text class="elabel" x="858" y="294">80%</text>
+      <path class="edge-cond" d="M790,270 V252 H1192 V273"/>
+      <text class="elabel" x="1125" y="248">20%</text>
+
+      <!-- versions -->
+      <path class="edge" d="M985,325 V355 H135 V400"/>
+      <rect class="node" x="40" y="402" width="190" height="66"/>
+      <text class="nlabel" x="135" y="422" text-anchor="middle">V0: no AI</text>
+      <text class="nlabel-sm" x="135" y="439" text-anchor="middle">rules and points only</text>
+      <text class="nlabel-sm" x="135" y="455" text-anchor="middle">how far do we get without AI?</text>
+      <line class="edge-finalize" x1="135" y1="468" x2="135" y2="498"/>
+      <rect class="node" x="248" y="402" width="190" height="66"/>
+      <text class="nlabel" x="343" y="422" text-anchor="middle">V1: one AI call</text>
+      <text class="nlabel-sm" x="343" y="439" text-anchor="middle">reads only the report</text>
+      <text class="nlabel-sm" x="343" y="455" text-anchor="middle">is AI better than rules?</text>
+      <line class="edge" x1="230" y1="435" x2="246" y2="435"/>
+      <line class="edge-finalize" x1="343" y1="468" x2="343" y2="498"/>
+      <rect class="node" x="456" y="402" width="190" height="66"/>
+      <text class="nlabel" x="551" y="422" text-anchor="middle">V2: AI agent</text>
+      <text class="nlabel-sm" x="551" y="439" text-anchor="middle">looks up its own evidence</text>
+      <text class="nlabel-sm" x="551" y="455" text-anchor="middle">does evidence help?</text>
+      <line class="edge" x1="438" y1="435" x2="454" y2="435"/>
+      <line class="edge-finalize" x1="551" y1="468" x2="551" y2="498"/>
+      <rect class="node" x="664" y="402" width="190" height="66"/>
+      <text class="nlabel" x="759" y="422" text-anchor="middle">V3: better search</text>
+      <text class="nlabel-sm" x="759" y="439" text-anchor="middle">best of the three searches</text>
+      <text class="nlabel-sm" x="759" y="455" text-anchor="middle">does better search help?</text>
+      <line class="edge" x1="646" y1="435" x2="662" y2="435"/>
+      <line class="edge-finalize" x1="759" y1="468" x2="759" y2="498"/>
+      <rect class="node" x="872" y="402" width="190" height="66"/>
+      <text class="nlabel" x="967" y="422" text-anchor="middle">V4: better single agent</text>
+      <text class="nlabel-sm" x="967" y="439" text-anchor="middle">basics first, then failed cases</text>
+      <text class="nlabel-sm" x="967" y="455" text-anchor="middle">single agent finished here</text>
+      <line class="edge" x1="854" y1="435" x2="870" y2="435"/>
+      <line class="edge-finalize" x1="967" y1="468" x2="967" y2="498"/>
+      <rect class="node" x="1080" y="402" width="190" height="66"/>
+      <text class="nlabel" x="1175" y="422" text-anchor="middle">V5: plus reviewer agent</text>
+      <text class="nlabel-sm" x="1175" y="439" text-anchor="middle">only when confidence is low</text>
+      <text class="nlabel-sm" x="1175" y="455" text-anchor="middle">does a second look help?</text>
+      <line class="edge" x1="1062" y1="435" x2="1078" y2="435"/>
+      <line class="edge-finalize" x1="1175" y1="468" x2="1175" y2="498"/>
+
+      <rect class="node" x="40" y="500" width="1230" height="56"/>
+      <text class="nlabel" x="655" y="521" text-anchor="middle">Every version runs on the same 400 cases and is recorded</text>
+      <text class="nlabel-sm" x="655" y="541" text-anchor="middle">what was wrong, what changed, numbers before and after, cases fixed and broken, AI alone against the final decision, kept or undone</text>
+      <text class="clabel" x="1160" y="521">evals/HISTORY.md</text>
+
+      <path class="edge-feedback" d="M1030,402 V391 H905 V400"/>
+      <text class="elabel" x="945" y="386">next fix</text>
+
+      <!-- finish -->
+      <line class="edge" x1="1190" y1="556" x2="1190" y2="588"/>
+      <polygon class="diamond" points="1130,626 1190,590 1250,626 1190,662"/>
+      <text class="nlabel-sm" x="1190" y="623" text-anchor="middle">V5 clearly</text>
+      <text class="nlabel-sm" x="1190" y="635" text-anchor="middle">better?</text>
+      <rect class="node" x="920" y="580" width="170" height="40"/>
+      <text class="nlabel" x="1005" y="597" text-anchor="middle">Keep the reviewer</text>
+      <text class="nlabel-sm" x="1005" y="611" text-anchor="middle">V5 is final</text>
+      <rect class="node" x="920" y="632" width="170" height="40"/>
+      <text class="nlabel" x="1005" y="649" text-anchor="middle">Stay with one agent</text>
+      <text class="nlabel-sm" x="1005" y="663" text-anchor="middle">V4 is final</text>
+      <path class="edge-cond" d="M1130,626 H1112 V600 H1092"/>
+      <text class="elabel" x="1097" y="593">yes</text>
+      <path class="edge-cond" d="M1130,626 H1112 V652 H1092"/>
+      <text class="elabel" x="1099" y="667">no</text>
+
+      <rect class="node" x="640" y="601" width="225" height="50"/>
+      <text class="nlabel" x="752" y="622" text-anchor="middle">Final check on the 100</text>
+      <text class="nlabel-sm" x="752" y="638" text-anchor="middle">run once on V0, V4 and V5</text>
+      <path class="edge" d="M920,600 H893 V626 H867"/>
+      <path class="edge join" d="M920,652 H893 V626"/>
+      <path class="edge" d="M1275,300 H1312 V700 H752 V653"/>
+      <text class="elabel" x="765" y="695">opened only now</text>
+
+      <rect class="node success" x="350" y="601" width="240" height="50"/>
+      <text class="nlabel" x="470" y="622" text-anchor="middle">Version history page</text>
+      <text class="nlabel-sm" x="470" y="638" text-anchor="middle">numbers read from the result files</text>
+      <line class="edge-finalize" x1="640" y1="626" x2="592" y2="626"/>
+
+      <ellipse class="startend" cx="245" cy="626" rx="42" ry="22"/>
+      <text class="nlabel" x="245" y="630" text-anchor="middle">Submit</text>
+      <line class="edge-finalize" x1="350" y1="626" x2="289" y2="626"/>
+    </svg>
+
+    <div class="legend">
+      <div class="item"><span class="swatch" style="background:#2563eb"></span>next step</div>
+      <div class="item"><span class="swatch dashed" style="border-color:#0891b2"></span>one problem split into five questions</div>
+      <div class="item"><span class="swatch" style="background:#db2777"></span>depends on the answer</div>
+      <div class="item"><span class="swatch dashed" style="border-color:#f59e0b"></span>goes back and repeats</div>
+      <div class="item"><span class="swatch" style="background:#16a34a"></span>recorded or finished</div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>If a step does not help,</b> we say so and keep the simpler version.
+    <b>Safety code is on from V0,</b> so the final decision keeps the safety rules in every version.
+  </div>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Keys: never commit
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local tool files
+.claude/settings.local.json
+.handoffs/
+.undo-point/
+
+# Logs written while running
+runs/
+
+# Working files while scenarios are being checked
+evals/drafts/

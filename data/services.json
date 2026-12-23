@@ -1,0 +1,12 @@
+[
+  {"name": "api-gateway", "does": "Front door for every app and web request", "team": "platform", "core": true, "depends_on": []},
+  {"name": "auth-service", "does": "Sign-up, login and one-time codes", "team": "identity", "core": true, "depends_on": ["api-gateway", "notification-service"]},
+  {"name": "profile-service", "does": "Member profiles, preferences and privacy settings", "team": "member", "core": true, "depends_on": ["api-gateway", "auth-service"]},
+  {"name": "photo-service", "does": "Photo upload, storage and who may see each photo", "team": "member", "core": false, "depends_on": ["profile-service"]},
+  {"name": "match-service", "does": "Daily match suggestions and interest requests", "team": "matching", "core": true, "depends_on": ["profile-service"]},
+  {"name": "search-service", "does": "Member search and filters", "team": "matching", "core": false, "depends_on": ["profile-service"]},
+  {"name": "chat-service", "does": "Messages between matched members", "team": "messaging", "core": true, "depends_on": ["api-gateway", "auth-service"]},
+  {"name": "notification-service", "does": "Push, SMS and email", "team": "messaging", "core": false, "depends_on": []},
+  {"name": "payment-service", "does": "Subscriptions, payments and refunds", "team": "payments", "core": true, "depends_on": ["api-gateway", "auth-service"]},
+  {"name": "admin-panel", "does": "Internal tool for support and moderation staff", "team": "platform", "core": false, "depends_on": ["profile-service", "auth-service"]}
+]
