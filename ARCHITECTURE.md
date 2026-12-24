@@ -97,8 +97,9 @@ src/triage/
   guide.py       leads a person through a cited runbook step by step; says when it must stop
   trace.py       writes the log
   pipeline.py    runs one incident from start to end; used by web and evals
-web/             one page, two tabs: Triage (report, reasoning, evidence, approval
-                 card, steps, log) and Version history (step 6)
+web/             one page, three tabs: Triage (report, reasoning, evidence, approval
+                 card, steps, log), How it works (the flow as a diagram, one short
+                 panel per step) and Version history (step 6)
   server.py      starts a run and shows what its log holds; replays saved answers for the examples.
                  Answers this computer only, or its public address when Render runs it
   page.html, page.css, page.js

@@ -12,8 +12,9 @@ from fastapi.testclient import TestClient
 
 from evals import run as evaluation
 from evals.run import SavedAnswers
+from triage.agent import AT_ONCE
 from triage.llm import Reply, Unavailable
-from triage.models import IncidentType
+from triage.models import ACTION_NAMES, HIGH_IMPACT, IncidentType
 from triage.settings import load_settings
 from triage.trace import Trace
 from web import server
@@ -569,6 +570,41 @@ def test_a_report_with_html_comes_back_as_plain_text(page):
     text = "<img src=x onerror=alert(1)> the heart button does nothing"
     run = page.get(f"/api/runs/{start(page, None, 'live', text=text)['id']}")
     assert run.headers["content-type"] == "application/json" and run.json()["report"]["text"] == text
+
+
+# How it works
+
+def test_no_function_of_the_page_replaces_another_one():
+    """The browser takes the last of two functions with the same name, without an error."""
+    script = (Path(server.__file__).parent / "page.js").read_text(encoding="utf-8")
+    names = re.findall(r"^(?:async )?function (\w+)", script, re.M)
+    assert names and len(names) == len(set(names))
+
+
+def test_the_diagram_says_what_the_settings_and_the_results_say(page):
+    """Its texts are written by hand, so this fails when one of them is out of date."""
+    html = page.get("/").text
+    about = dict(re.findall(r'<article id="about-(\w+)" hidden>(.*?)</article>', html, re.S))
+    assert re.findall(r'data-about="(\w+)"', html) == list(about)
+    models = {key: re.findall(r"<code>(.*?)</code>", text) for key, text in about.items()}
+    assert models["agent"] == list(SETTINGS.models.order)
+    assert models["second"] == list(SETTINGS.decision_model.order)
+    assert f"{SETTINGS.agent.max_steps} calls, {SETTINGS.models.timeout_s:g} s each" in about["agent"]
+    assert f"{SETTINGS.decision_model.timeout_s:g} s each" in about["second"]
+    assert f"at least {SETTINGS.decision_model.minimum_probability}<" in about["sure"]
+    assert f">{SETTINGS.decision_model.minimum_probability} or more<" in html
+    assert SETTINGS.search.method == "vectorless" and "Vectorless" in about["documents"]
+    assert AT_ONCE == 3 and "up to three at a time" in about["documents"]
+    assert not SETTINGS.reviewer.enabled and "turned off" in about["sure"]
+    assert not SETTINGS.automation.allowed_actions and "Also approved by a person" in about["approve"]
+    high, low = re.findall(r"<dt>(?:High|Low) impact</dt><dd>(.*?)</dd>", about["approve"])
+    for name, title in ACTION_NAMES.items():
+        assert title.lower() in (high if name in HIGH_IMPACT else low).lower(), name
+
+    [final] = [s for s in page.get("/api/versions").json() if s["cases"] == 100]
+    [now] = [v for v in final["versions"] if v["version"] == "V4.2"]
+    assert f"{now['person']} of the final 100 cases" in about["settle"]
+    assert f"{now['ms'] / 1000:.0f} s and ${now['cost']:.3f} for a whole report" in about["agent"]
 
 
 # Version history

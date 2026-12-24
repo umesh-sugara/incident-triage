@@ -455,6 +455,56 @@ function drawLog(run) {
   });
 }
 
+// How it works
+
+const steps = [...document.querySelectorAll("#map .node")];
+let told = -1;  // the step that is explained, -1 for none
+
+function tell(n) {
+  told = n;
+  steps.forEach((step, i) => {
+    step.ariaExpanded = String(i === n);
+    $(`about-${step.dataset.about}`).hidden = i !== n;
+  });
+  $("about").hidden = n < 0;
+  if (n < 0) return;
+  if (matchMedia("(max-width: 980px)").matches) return steps[n].scrollIntoView({ block: "start", inline: "center" });
+  // Next to the step: on the right if there is room, otherwise on the left.
+  const map = $("map").getBoundingClientRect(), step = steps[n].getBoundingClientRect(), about = $("about");
+  const right = step.right - map.left + 14, fits = right + about.offsetWidth <= map.width;
+  const lowest = Math.max(0, map.height - about.offsetHeight);
+  about.style.setProperty("--left", `${fits ? right : step.left - map.left - 14 - about.offsetWidth}px`);
+  about.style.setProperty("--top", `${Math.min(Math.max(0, step.top - map.top - 14), lowest)}px`);
+  about.scrollIntoView({ block: "nearest" });
+}
+
+function closeStep() {
+  steps[told]?.focus();
+  tell(-1);
+}
+
+const walk = by => tell((Math.max(told, by < 0 ? 0 : -1) + by + steps.length) % steps.length);
+
+steps.forEach((step, i) => {
+  step.onclick = () => tell(i === told ? -1 : i);
+  step.onkeydown = event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    step.onclick();
+  };
+});
+$("about-back").onclick = () => walk(-1);
+$("about-next").onclick = () => walk(1);
+$("about-close").onclick = closeStep;
+document.addEventListener("keydown", event => {
+  if ($("how").hidden || event.altKey || event.ctrlKey || event.metaKey) return;
+  const act = { ArrowRight: () => walk(1), ArrowLeft: () => walk(-1), Escape: closeStep }[event.key];
+  if (!act) return;
+  event.preventDefault();
+  act();
+});
+window.addEventListener("resize", () => told >= 0 && !$("how").hidden && tell(told));
+
 // Version history
 
 const seconds = ms => ms < 1000 ? "under 1 s" : `${(ms / 1000).toFixed(0)} s`;
@@ -514,18 +564,24 @@ function go(id = "") {
   open();
 }
 
+function showTab() {
+  const page = { "#versions": "history", "#how": "how" }[location.hash] ?? "triage";
+  for (const name of ["triage", "how", "history"]) {
+    $(name).hidden = name !== page;
+    $(`to-${name}`).ariaCurrent = name === page ? "page" : null;
+  }
+  if (page === "how") tell(told);  // the window may have another size now
+  return page;
+}
+
 function open() {
-  const id = location.hash.slice(1), history = id === "versions";
+  const id = location.hash.slice(1), page = showTab();
   turn++;  // whoever goes elsewhere is not pulled back by an answer that comes late
   sending = false;
   drawForm();
-  $("triage").hidden = history;
-  $("history").hidden = !history;
-  $("to-triage").ariaCurrent = history ? null : "page";
-  $("to-history").ariaCurrent = history ? "page" : null;
-  if (history) {
+  if (page !== "triage") {
     $("to-triage").href = `#${current ?? ""}`;  // back to the run that was open
-    return openHistory();
+    return page === "history" ? openHistory() : null;
   }
   if (id) return id === current ? null : watch(id);
   current = shown = null;
@@ -537,6 +593,8 @@ function open() {
 }
 
 async function begin() {
+  window.onhashchange = showTab;
+  showTab();  // the diagram needs nothing from the server
   try {
     known = await call("/api/start");
   } catch (error) {

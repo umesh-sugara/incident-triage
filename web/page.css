@@ -156,8 +156,55 @@ progress::-moz-progress-bar { background: var(--soft); }
 pre { max-height: 420px; margin: 0 0 12px; padding: 14px; overflow: auto; background: var(--ink);
       color: #d9e4dc; font: 12.5px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* How it works: the colour of a line says what kind of step it is, the fill of a box says who does it */
+#how { --by-code: #fff; --by-ai: #dbe6fb; --by-person: #fdf0bd; --blue: #2563eb; --pink: #db2777; --green: #16a34a;
+       --amber: #d97706; --cyan: #0891b2; gap: 12px; }
+#how > p { margin: 0; }
+#map { position: relative; }
+#map .wide { background: var(--sheet); border: 1px solid var(--line); }
+#map svg { display: block; width: 100%; min-width: 900px; }
+.blue { --colour: var(--blue); } .pink { --colour: var(--pink); } .green { --colour: var(--green); }
+.amber { --colour: var(--amber); } .cyan { --colour: var(--cyan); }
+marker path { fill: var(--colour); }
+.group { fill: rgb(22 33 29 / .03); stroke: #aab4ac; stroke-dasharray: 5 4; }
+.group-name { font: 700 11px var(--head); letter-spacing: .08em; text-transform: uppercase; fill: var(--soft); }
+.edge { fill: none; stroke: var(--colour); stroke-width: 1.6; }
+.edge.amber { stroke-dasharray: 4 3; }
+.edge-name { font: italic 11.5px var(--body); fill: var(--soft); }
+.edge-name.middle { text-anchor: middle; } .edge-name.end { text-anchor: end; }
+.node { cursor: pointer; outline-offset: 4px; }
+.node > :first-child { fill: var(--by-code); stroke: var(--ink); stroke-width: 1.3; }
+.node.ai > :first-child { fill: var(--by-ai); stroke: #1d4ed8; }
+.node.person > :first-child { fill: var(--by-person); }
+.node:hover > :first-child, .node[aria-expanded=true] > :first-child { stroke-width: 3; }
+.node text { font: 600 14px var(--head); fill: var(--ink); text-anchor: middle; }
+.node .small { font: 400 11.5px var(--body); fill: var(--soft); }
+.node circle { fill: var(--ink); }
+.node .n { font-size: 11px; fill: #fff; }
+#about { position: absolute; left: var(--left); top: var(--top); z-index: 1; width: 350px; padding: 16px 18px;
+         background: var(--sheet); border: 2px solid var(--ink); box-shadow: 0 6px 24px rgb(22 33 29 / .28); }
+#about h2 { margin: 0 0 10px; }
+h2 .who { margin-left: 4px; padding: 2px 8px; border: 1px solid; font: 600 12px var(--body); vertical-align: 3px; }
+.who.code { background: var(--by-code); } .who.ai { background: var(--by-ai); } .who.person { background: var(--by-person); }
+.inside { margin: 0 0 12px; padding: 0; list-style: none; }
+.inside li { padding: 5px 10px; background: #fff; border: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
+.inside li + li { position: relative; margin-top: 14px; }
+.inside li + li::before { content: ""; position: absolute; left: 50%; top: -11px; border: 5px solid transparent;
+                          border-top: 7px solid var(--blue); translate: -50%; }
+#about dl { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 10px; margin: 0 0 14px;
+            font-size: 13.5px; line-height: 1.4; }
+#about dt { font-weight: 600; }
+#about dd { margin: 0; }
+.models code { display: block; font: 12.5px/1.5 var(--code); }
+.models code + code::before { content: "then "; color: var(--soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.legend li { display: flex; gap: 8px; align-items: center; }
+.legend .who { width: 18px; height: 14px; border: 1px solid var(--ink); border-radius: 3px; }
+.legend .line { width: 26px; border-top: 2px solid var(--colour); }
+.legend .line.amber { border-top-style: dashed; }
+
 /* Version history */
-#history { grid-template-columns: minmax(0, 1fr); }
+#history, #how { grid-template-columns: minmax(0, 1fr); }
 #history section { margin-bottom: 44px; }
 #history h3 { margin-top: 26px; }
 #history-problem { padding: 10px 14px; background: var(--yellow); font-weight: 600; }
@@ -179,6 +226,11 @@ tbody th { font-weight: 600; }
 @media (max-width: 980px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
   header { padding: 16px; }
+  /* No room next to a step, so its text opens at the bottom of the screen. */
+  #about { position: fixed; inset: auto 0 0; width: auto; max-height: 56vh; overflow-y: auto; }
+  /* room to scroll, so that the open step stays in view above its panel */
+  html:has(#about:not([hidden])) { scroll-padding-top: 1rem; }
+  #how:has(#about:not([hidden])) { padding-bottom: 58vh; }
 }
 @media (max-width: 640px) {
   .two { grid-template-columns: minmax(0, 1fr); }

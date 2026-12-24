@@ -56,6 +56,8 @@ The page answers only the computer it runs on, except on the hosting service [Re
 
 ## How it decides
 
+The page's "How it works" tab shows this as a diagram: click a step to see what happens inside it.
+
 1. **Code** reads the report for signs of a security or privacy problem, data loss or a wide outage and sets the lowest allowed urgency.
 2. **An AI agent** gets the report and the system data of that moment, opens the runbooks and past incidents it needs, and submits one structured answer. Code checks that every cited document exists and was opened.
 3. **A decision model**, a different kind of AI, gives a probability for every type, urgency and safety problem. It does not see the agent's answer.

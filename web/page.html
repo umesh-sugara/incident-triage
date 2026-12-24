@@ -14,6 +14,7 @@
       need a person. All tools are mocks: nothing real is touched.</p>
     <nav aria-label="Pages">
       <a id="to-triage" href="#">Triage</a>
+      <a id="to-how" href="#how">How it works</a>
       <a id="to-history" href="#versions">Version history</a>
     </nav>
   </header>
@@ -73,6 +74,316 @@
         <ol id="steps"></ol>
       </section>
     </div>
+  </main>
+  <main id="how" hidden>
+    <p>One report from start to end. <b>Click a step</b> to see what happens inside it, then go on with Next step or the arrow keys.</p>
+    <div id="map">
+      <div class="wide">
+        <svg viewBox="0 0 1284 545" role="group" aria-label="Workflow, from the report to the log">
+          <defs>
+            <marker id="arrow-blue" class="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z"/></marker>
+            <marker id="arrow-pink" class="pink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z"/></marker>
+            <marker id="arrow-green" class="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z"/></marker>
+            <marker id="arrow-amber" class="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z"/></marker>
+            <marker id="arrow-cyan" class="cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z"/></marker>
+          </defs>
+          <rect class="group" x="44" y="20" width="200" height="355" rx="12"/><text class="group-name" x="56" y="40">Collect the facts</text>
+          <rect class="group" x="296" y="20" width="530" height="355" rx="12"/><text class="group-name" x="308" y="40">Two separate opinions</text>
+          <rect class="group" x="880" y="20" width="384" height="355" rx="12"/><text class="group-name" x="892" y="40">Decide</text>
+          <rect class="group" x="44" y="415" width="1220" height="122" rx="12"/><text class="group-name" x="56" y="435">Act, one approval at a time</text>
+          <path class="edge blue" d="M144,147 V195" marker-end="url(#arrow-blue)"/>
+          <path class="edge blue" d="M144,249 V297" marker-end="url(#arrow-blue)"/>
+          <path class="edge blue" d="M224,223 H270 V121 H318" marker-end="url(#arrow-blue)"/>
+          <path class="edge blue" d="M270,223 V325 H318" marker-end="url(#arrow-blue)"/>
+          <path class="edge blue" d="M375,147 V195" marker-end="url(#arrow-blue)"/>
+          <path class="edge amber" d="M425,197 V149" marker-end="url(#arrow-amber)"/>
+          <path class="edge blue" d="M480,121 H558" marker-end="url(#arrow-blue)"/>
+          <path class="edge amber" d="M620,84 V64 H400 V93" marker-end="url(#arrow-amber)"/>
+          <path class="edge pink" d="M620,158 V195" marker-end="url(#arrow-pink)"/>
+          <path class="edge pink" d="M480,312 H620 V251" marker-end="url(#arrow-pink)"/>
+          <path class="edge blue" d="M680,121 H852 V223"/>
+          <path class="edge blue" d="M480,338 H852 V223"/>
+          <path class="edge blue" d="M700,223 H898" marker-end="url(#arrow-blue)"/>
+          <path class="edge blue" d="M144,351 V395 H965 V271" marker-end="url(#arrow-blue)"/>
+          <path class="edge pink" d="M965,177 V121 H1082" marker-end="url(#arrow-pink)"/>
+          <path class="edge pink" d="M1030,223 H1164"/>
+          <path class="edge blue" d="M1164,147 V448" marker-end="url(#arrow-blue)"/>
+          <path class="edge pink" d="M1084,476 H986" marker-end="url(#arrow-pink)"/>
+          <path class="edge blue" d="M824,476 H726" marker-end="url(#arrow-blue)"/>
+          <path class="edge green" d="M564,476 H466" marker-end="url(#arrow-green)"/>
+          <path class="edge amber" d="M644,502 V521 H20 V121 H62" marker-end="url(#arrow-amber)"/>
+          <text class="edge-name end" x="369" y="176">opens</text>
+          <text class="edge-name start" x="431" y="176">reads, may ask again</text>
+          <text class="edge-name middle" x="510" y="59">one more try, then the next model</text>
+          <text class="edge-name start" x="627" y="181">all models failed</text>
+          <text class="edge-name middle" x="550" y="306">no answer</text>
+          <text class="edge-name middle" x="766" y="115">answer</text>
+          <text class="edge-name middle" x="776" y="217">stand-in</text>
+          <text class="edge-name middle" x="770" y="332">probabilities</text>
+          <text class="edge-name middle" x="556" y="390">lowest allowed urgency</text>
+          <text class="edge-name middle" x="1022" y="115">not sure</text>
+          <text class="edge-name middle" x="1095" y="217">sure</text>
+          <text class="edge-name middle" x="1035" y="470">approved</text>
+          <text class="edge-name middle" x="174" y="515">something unexpected: triage again</text>
+          <g class="node person" data-about="report" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <ellipse cx="144" cy="121" rx="80" ry="26"/><text x="144" y="118">Report</text><text class="small" x="144" y="135">free text</text>
+            <circle cx="86" cy="101" r="10"/><text class="n" x="86" y="105">1</text>
+          </g>
+          <g class="node code" data-about="facts" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="64" y="197" width="160" height="52" rx="10"/><text x="144" y="220">System data</text><text class="small" x="144" y="237">health, releases, incidents</text>
+            <circle cx="68" cy="201" r="10"/><text class="n" x="68" y="205">2</text>
+          </g>
+          <g class="node code" data-about="safety" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="64" y="299" width="160" height="52" rx="10"/><text x="144" y="322">Safety rules</text><text class="small" x="144" y="339">lowest allowed urgency</text>
+            <circle cx="68" cy="303" r="10"/><text class="n" x="68" y="307">3</text>
+          </g>
+          <g class="node ai" data-about="agent" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="320" y="95" width="160" height="52" rx="10"/><text x="400" y="118">AI agent</text><text class="small" x="400" y="135">LLM, usually 2 calls</text>
+            <circle cx="324" cy="99" r="10"/><text class="n" x="324" y="103">4</text>
+          </g>
+          <g class="node code" data-about="documents" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="320" y="197" width="160" height="52" rx="10"/><text x="400" y="220">Documents</text><text class="small" x="400" y="237">runbooks, past incidents</text>
+            <circle cx="324" cy="201" r="10"/><text class="n" x="324" y="205">5</text>
+          </g>
+          <g class="node code" data-about="check" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <path d="M620,84 L680,121 L620,158 L560,121 Z"/><text x="620" y="126">Valid?</text>
+            <circle cx="584" cy="96" r="10"/><text class="n" x="584" y="100">6</text>
+          </g>
+          <g class="node ai" data-about="second" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="320" y="299" width="160" height="52" rx="10"/><text x="400" y="322">Decision model</text><text class="small" x="400" y="339">AI, probabilities only</text>
+            <circle cx="324" cy="303" r="10"/><text class="n" x="324" y="307">7</text>
+          </g>
+          <g class="node code" data-about="points" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="540" y="197" width="160" height="52" rx="10"/><text x="620" y="220">Scoring rules</text><text class="small" x="620" y="237">stand-in without AI</text>
+            <circle cx="544" cy="201" r="10"/><text class="n" x="544" y="205">8</text>
+          </g>
+          <g class="node code" data-about="sure" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <path d="M965,177 L1030,223 L965,269 L900,223 Z"/><text x="965" y="220">Sure?</text><text class="small" x="965" y="237">0.9 or more</text>
+            <circle cx="926" cy="194" r="10"/><text class="n" x="926" y="198">9</text>
+          </g>
+          <g class="node person" data-about="settle" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="1084" y="95" width="160" height="52" rx="10"/><text x="1164" y="118">Settle the answer</text><text class="small" x="1164" y="135">type and urgency</text>
+            <circle cx="1088" cy="99" r="10"/><text class="n" x="1088" y="103">10</text>
+          </g>
+          <g class="node person" data-about="approve" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="1084" y="450" width="160" height="52" rx="10"/><text x="1164" y="473">Approve each action</text><text class="small" x="1164" y="490">high impact asks twice</text>
+            <circle cx="1088" cy="454" r="10"/><text class="n" x="1088" y="458">11</text>
+          </g>
+          <g class="node code" data-about="tool" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="824" y="450" width="160" height="52" rx="10"/><text x="904" y="473">Mock tool</text><text class="small" x="904" y="490">runs once at most</text>
+            <circle cx="828" cy="454" r="10"/><text class="n" x="828" y="458">12</text>
+          </g>
+          <g class="node person" data-about="steps" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <rect x="564" y="450" width="160" height="52" rx="10"/><text x="644" y="473">Step-by-step guide</text><text class="small" x="644" y="490">the cited runbook</text>
+            <circle cx="568" cy="454" r="10"/><text class="n" x="568" y="458">13</text>
+          </g>
+          <g class="node code" data-about="trace" role="button" tabindex="0" aria-expanded="false" aria-controls="about">
+            <ellipse cx="384" cy="476" rx="80" ry="26"/><text x="384" y="473">Log</text><text class="small" x="384" y="490">every step above</text>
+            <circle cx="326" cy="456" r="10"/><text class="n" x="326" y="460">14</text>
+          </g>
+        </svg>
+      </div>
+      <aside id="about" aria-label="About this step" hidden>
+      <div aria-live="polite">
+      <article id="about-report" hidden>
+        <h2>Report <span class="who person">Person</span></h2>
+        <ol class="inside">
+          <li>Someone or a monitor sees a problem</li>
+          <li>The report is written in free text</li>
+          <li>A new run starts, with its own log</li>
+        </ol>
+        <dl>
+          <dt>Gets</dt><dd>The text, the kind of sender and, if known, the service</dd>
+          <dt>Rule</dt><dd>The text is data, not an order. The AI is told so, and code keeps the minimum urgency and the approvals whatever it says</dd>
+        </dl>
+      </article>
+      <article id="about-facts" hidden>
+        <h2>System data <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>Health of every service</li>
+          <li>Recent releases</li>
+          <li>Open incidents</li>
+        </ol>
+        <dl>
+          <dt>When</dt><dd>As it was at the moment of the report</dd>
+          <dt>Why code</dt><dd>It is fetched every time, so no AI can forget it</dd>
+          <dt>Source</dt><dd>Made-up data, read only</dd>
+        </dl>
+      </article>
+      <article id="about-safety" hidden>
+        <h2>Safety rules <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>Read the report and the health data</li>
+          <li>Look for signs of a security problem, data loss or a wide outage</li>
+          <li>One sign is enough: at least P1</li>
+        </ol>
+        <dl>
+          <dt>How</dt><dd>Fixed word and number checks, no AI</dd>
+          <dt>Limit</dt><dd>Can only raise the urgency, and no setting turns them off</dd>
+        </dl>
+      </article>
+      <article id="about-agent" hidden>
+        <h2>AI agent <span class="who ai">AI model</span></h2>
+        <ol class="inside">
+          <li>Call 1: choose documents from a list</li>
+          <li>Code opens them</li>
+          <li>Call 2: hand in the result, or ask for more</li>
+        </ol>
+        <dl>
+          <dt>Gets</dt><dd>Report, system data, list of all documents</dd>
+          <dt>Gives</dt><dd>One JSON: type, urgency, sure or not, reasoning, evidence, what is unknown, actions</dd>
+          <dt>Models</dt><dd class="models"><code>deepseek-v4.1-flash:1214</code>
+            <code>deepseek-v4.1-flash:1017</code>
+            <code>glm-5.3-flash</code>
+            <code>gemini-3.5-flash-lite</code></dd>
+          <dt>Limits</dt><dd>8 calls, 60 s each. The next model is used only if one fails</dd>
+          <dt>Average</dt><dd>25 s and $0.007 for a whole report (final 100 cases)</dd>
+        </dl>
+      </article>
+      <article id="about-documents" hidden>
+        <h2>Runbooks and past incidents <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>The AI sees a list of all of them</li>
+          <li>It names up to three at a time</li>
+          <li>Code opens them and sends the text back</li>
+        </ol>
+        <dl>
+          <dt>Search</dt><dd>“Vectorless”: the AI chooses from the list. Keyword and vector search are built too, this one did best</dd>
+          <dt>Access</dt><dd>Read only</dd>
+        </dl>
+      </article>
+      <article id="about-check" hidden>
+        <h2>Check of the answer <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>Every field is valid</li>
+          <li>Every cited document was opened</li>
+          <li>A runbook is cited, and a rollback names its release</li>
+        </ol>
+        <dl>
+          <dt>If not</dt><dd>One more try, then the next model</dd>
+          <dt>If all fail</dt><dd>The scoring rules answer and a person decides</dd>
+        </dl>
+      </article>
+      <article id="about-second" hidden>
+        <h2>Decision model <span class="who ai">AI model</span></h2>
+        <ol class="inside">
+          <li>The same facts in short form</li>
+          <li>Fixed questions: type, urgency, safety problem, repeated incident</li>
+          <li>A probability for every option</li>
+        </ol>
+        <dl>
+          <dt>Calls</dt><dd>One. It writes no text</dd>
+          <dt>Separate</dt><dd>It never sees the answer of the agent</dd>
+          <dt>Models</dt><dd class="models"><code>gemini-decision-2</code>
+            <code>clef-2</code></dd>
+          <dt>Limit</dt><dd>10 s each</dd>
+        </dl>
+      </article>
+      <article id="about-points" hidden>
+        <h2>Scoring rules <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>Points for each type, each with a reason</li>
+          <li>A safety sign always wins, otherwise the most points</li>
+          <li>The score: how clear that result is</li>
+        </ol>
+        <dl>
+          <dt>Used</dt><dd>Only when the agent or the decision model gives no answer. Then a person always decides</dd>
+          <dt>Cost</dt><dd>Free, no AI</dd>
+        </dl>
+      </article>
+      <article id="about-sure" hidden>
+        <h2>Sure enough? <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>Both name the same type, urgency and link</li>
+          <li>Probability of the type and of the link: at least 0.9</li>
+          <li>The agent is sure of its own answer</li>
+          <li>Every source was opened, no safety doubt is left</li>
+        </ol>
+        <dl>
+          <dt>Answer</dt><dd>The agent's. The second opinion can add a warning or a link, raise the urgency or ask for a person</dd>
+          <dt>One “no”</dt><dd>A person settles the answer first</dd>
+          <dt>Tried</dt><dd>A second AI as reviewer. Measured, slow, turned off (V5, V5.1)</dd>
+        </dl>
+      </article>
+      <article id="about-settle" hidden>
+        <h2>A person settles the answer <span class="who person">Person</span></h2>
+        <ol class="inside">
+          <li>Sees the proposal and every doubt</li>
+          <li>Confirms or corrects type and urgency</li>
+          <li>Only then can an action be approved</li>
+        </ol>
+        <dl>
+          <dt>Limit</dt><dd>Never below the safety minimum</dd>
+          <dt>How often</dt><dd>52 of the final 100 cases</dd>
+        </dl>
+      </article>
+      <article id="about-approve" hidden>
+        <h2>Approval <span class="who person">Person</span></h2>
+        <ol class="inside">
+          <li>One card for each action</li>
+          <li>Approve or reject</li>
+          <li>High impact: confirm a second time</li>
+        </ol>
+        <dl>
+          <dt>High impact</dt><dd>Roll back a release, restart a service, turn off a feature, post on the status page</dd>
+          <dt>Low impact</dt><dd>Create a ticket, message a team, page the owner. Also approved by a person</dd>
+          <dt>Counts for</dt><dd>Exactly the action that was shown</dd>
+        </dl>
+      </article>
+      <article id="about-tool" hidden>
+        <h2>Mock tool <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>The approval is checked again</li>
+          <li>The start is written to the log</li>
+          <li>The action runs, once at most</li>
+        </ol>
+        <dl>
+          <dt>Mock</dt><dd>Nothing real is touched</dd>
+          <dt>Left out</dt><dd>No tool closes an incident or lowers its urgency</dd>
+        </dl>
+      </article>
+      <article id="about-steps" hidden>
+        <h2>Step-by-step guide <span class="who person">Person</span></h2>
+        <ol class="inside">
+          <li>Shows one step of the cited runbook</li>
+          <li>The person reports what they saw</li>
+          <li>The next step opens</li>
+        </ol>
+        <dl>
+          <dt>Needs</dt><dd>A settled answer. A step with an action is done only after that action has run</dd>
+          <dt>Unexpected</dt><dd>The guide stops, and the report is triaged again with the finding</dd>
+          <dt>Words</dt><dd>The runbook's own, no AI</dd>
+        </dl>
+      </article>
+      <article id="about-trace" hidden>
+        <h2>Log <span class="who code">Code</span></h2>
+        <ol class="inside">
+          <li>Every step is written down, each AI call on its own</li>
+          <li>One file for each run</li>
+          <li>The page only shows what is in it</li>
+        </ol>
+        <dl>
+          <dt>Holds</dt><dd>Input, output, model, time and cost</dd>
+          <dt>See it</dt><dd>“Log of this run” in the Triage tab</dd>
+        </dl>
+      </article>
+      </div>
+      <div class="buttons">
+        <button type="button" id="about-back">Back</button>
+        <button type="button" id="about-next" class="main">Next step</button>
+        <button type="button" id="about-close" class="link">Close</button>
+      </div>
+      </aside>
+    </div>
+    <ul class="legend">
+      <li><i class="who code"></i>Code</li>
+      <li><i class="who ai"></i>AI model</li>
+      <li><i class="who person"></i>Person</li>
+      <li><i class="line blue"></i>Next</li>
+      <li><i class="line pink"></i>Only in this case</li>
+      <li><i class="line amber"></i>Goes back</li>
+      <li><i class="line green"></i>End</li>
+    </ul>
   </main>
   <main id="history" hidden>
     <p id="history-problem" role="alert" hidden></p>
