@@ -12,6 +12,7 @@ let known;               // the examples, services and names from /api/start
 let current = null;      // the ID of the run on the page
 let shown = null;        // that run, as the server last described it
 let sending = false;
+let turn = 0;            // counts what was asked for, so that only the last choice is shown
 const confirming = new Set();  // high-impact actions that were clicked once
 const drawn = new Map();
 
@@ -90,18 +91,22 @@ function drawForm() {
 }
 
 async function start(answers) {
+  const mine = ++turn;
   sending = true;
   say("");
   drawForm();
   try {
     const { id } = await call("/api/runs", { example: chosen()?.id ?? null, answers, ...written() });
-    location.hash = id;
-    watch(id);  // now, not when the browser reports the new address: the buttons stay off
+    if (mine !== turn) return;
+    sending = false;
+    go(id);
   } catch (error) {
+    if (mine !== turn) return;
+    sending = false;
+    if (!current) drawEmpty();
     say(error.message);
+    drawForm();
   }
-  sending = false;
-  drawForm();
 }
 
 // The run
@@ -111,6 +116,7 @@ async function watch(id) {
   current = id;
   shown = { state: "running" };
   clear();
+  drawBusy("Opening the run");
   while (current === id) {
     try {
       const run = await call(`/api/runs/${encodeURIComponent(id)}`);
@@ -123,8 +129,9 @@ async function watch(id) {
         first = false;
       }
       show(run);
-      // On a phone the result stands below the form.
-      if (opens && $("verdict").getBoundingClientRect().top > innerHeight) $("verdict").scrollIntoView();
+      // On a phone the result stands below the form, and on a small window it may be scrolled away.
+      const { top } = $("verdict").getBoundingClientRect();
+      if (opens && (top < 0 || top > innerHeight / 2)) $("verdict").scrollIntoView();
       if (run.state !== "running") return;
       await wait(700);
     } catch (error) {
@@ -132,6 +139,7 @@ async function watch(id) {
       say(error.message);
       if (error.refused) {
         shown = null;
+        drawEmpty();
         return drawForm();
       }
       await wait(2000);
@@ -144,9 +152,17 @@ function clear() {
   confirming.clear();
   $("steps").replaceChildren();
   for (const part of ["decide", "log"]) $(part).hidden = true;
-  for (const part of ["verdict", "settle", "cards", "guide", "opinions", "evidence"]) draw(part, null);
+  for (const part of ["settle", "cards", "guide", "opinions", "evidence"]) draw(part, null);
   drawForm();
 }
+
+const drawBusy = step => draw("verdict", { state: "running", step }, verdict);
+
+const drawEmpty = () => draw("verdict", "nothing yet", () => el("div", { className: "tag empty" },
+  el("div", { className: "plate" }, "P?"),
+  el("div", { className: "body" }, el("h2", {}, "No answer yet"),
+    el("p", {}, "Choose an example and its answer appears here. For a report of your own, write what "
+      + "happened and press \u201cAsk the AI now\u201d."))));
 
 function show(run) {
   const { state, error, started, answers, report, result } = run;
@@ -174,7 +190,7 @@ function show(run) {
 
 function verdict(run) {
   const mode = run.answers === "saved" ? "Replay of saved answers" : "Live run";
-  const about = [el("p", { className: "mode" }, `${mode}, ${day(run.started)}`),
+  const about = [run.started && el("p", { className: "mode" }, `${mode}, ${day(run.started)}`),
                  run.report && el("blockquote", {}, run.report.text)];
   const { decision, reviewed, person, actions, waits, stopped } = run;
   if (!decision) {
@@ -489,8 +505,17 @@ function details({ version, problem, change, decision, setup, metrics }) {
 
 // The start
 
+// Opens a run, or none. Setting location.hash would report the change late, when something else may be chosen.
+function go(id = "") {
+  window.history[location.hash ? "pushState" : "replaceState"](null, "", `#${id}`);
+  open();
+}
+
 function open() {
   const id = location.hash.slice(1), history = id === "versions";
+  turn++;  // whoever goes elsewhere is not pulled back by an answer that comes late
+  sending = false;
+  drawForm();
   $("triage").hidden = history;
   $("history").hidden = !history;
   $("to-triage").ariaCurrent = history ? null : "page";
@@ -501,12 +526,11 @@ function open() {
   }
   if (id) return id === current ? null : watch(id);
   current = shown = null;
+  say("");
   clear();
-  draw("verdict", "nothing yet", () => el("div", { className: "tag empty" },
-    el("div", { className: "plate" }, "P?"),
-    el("div", { className: "body" }, el("h2", {}, "No report yet"),
-      el("p", {}, "Choose an example and replay it, or write a report and ask the AI. The type, "
-        + "urgency, evidence and proposed actions appear here."))));
+  if (!unchanged()) return drawEmpty();
+  drawBusy("Sending the report");
+  start("saved");
 }
 
 async function begin() {
@@ -515,18 +539,20 @@ async function begin() {
   } catch (error) {
     return say(error.message);
   }
-  const option = (value, title, checked) => el("label", { className: "example" },
-    el("input", { type: "radio", name: "example", value, checked }), title);
-  $("examples").append(...known.examples.map((e, i) => option(e.id, e.title, i === 0)),
+  const option = (value, title) => el("label", { className: "example" },
+    el("input", { type: "radio", name: "example", value }), title);
+  $("examples").append(...known.examples.map(e => option(e.id, e.title)),
                        option("", "My own report, on a quiet day"));
   $("service").append(...known.services.map(s => el("option", { value: s.name, title: s.does }, s.name)));
-  $("examples").onchange = () => fill(chosen() ?? { text: "", source: "user", service: null });
+  $("examples").onchange = () => {
+    fill(chosen() ?? { text: "", source: "user", service: null });
+    go();
+  };
   $("form").oninput = drawForm;
   $("form").onsubmit = event => event.preventDefault();
   $("saved").onclick = () => start("saved");
   $("live").onclick = () => start("live");
   window.onhashchange = open;
-  fill(known.examples[0]);
   open();
 }
 

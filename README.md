@@ -4,7 +4,7 @@ Helps an on-call engineer decide what to do with a noisy incident report. It loo
 
 Everything in it is fictional: the company (a matchmaking app), its services, runbooks, past incidents and reports. All tools are mocks.
 
-- **Live demo:** https://incident-triage-xw82.onrender.com (the first visit may take about a minute). Pick an example and press "Replay saved answers". No AI key is set there, so a report you write yourself is answered by the rules alone, and a person has to decide more often.
+- **Live demo:** https://incident-triage-xw82.onrender.com (the first visit may take about a minute). Pick an example and its answer appears. No AI key is set there, so a report you write yourself is answered by the rules alone, and a person has to decide more often.
 - **One-page design note:** [docs/design-note.md](docs/design-note.md)
 - **Evaluation pack:** [50 scenarios in 500 wordings](evals/build), [how the expected answers are decided](evals/LABELS.md), [results of every version](evals/HISTORY.md)
 - **Architecture and rules that must always hold:** [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -18,7 +18,7 @@ uv sync
 uv run python -m web.server
 ```
 
-Open http://127.0.0.1:8321. The eight examples work **without any key**: "Replay saved answers" uses the real answers that the AI models gave earlier, and all rules, checks and approvals run live.
+Open http://127.0.0.1:8321. The eight examples work **without any key**: choosing one replays the real answers that the AI models gave earlier, and all rules, checks and approvals run live.
 
 To ask the AI models now, or to triage a report of your own, copy `.env.example` to `.env` and add a key for [Ollama cloud](https://ollama.com) (language models) and one for Google Gemini (decision model). `.env` is never committed.
 
@@ -37,7 +37,7 @@ The page answers only the computer it runs on, except on the hosting service [Re
 
 ## Walkthrough in five minutes
 
-**1. A normal case.** Choose "Login fails since lunch" and "Replay saved answers".
+**1. A normal case.** Choose "Login fails since lunch".
 
 - The answer is a regression, P2, with the evidence it cites. The report only says "since lunch". The assistant finds the release that fits the start of the errors, and not the later one that is also in the data.
 - Type a name and approve "Create a ticket": the mock tool runs once. "Roll back a release" has a high impact and asks a second time.

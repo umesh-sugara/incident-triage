@@ -8,6 +8,7 @@
   --code: "Cascadia Mono", Consolas, Menlo, monospace;
 }
 * { box-sizing: border-box; }
+html { scroll-padding-bottom: 72px; }  /* the height of the buttons that stay in view */
 [hidden] { display: none !important; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
@@ -59,7 +60,9 @@ button.danger:hover:enabled { background: #a01511; }
 button:disabled { opacity: .4; cursor: not-allowed; }
 :focus-visible { outline: 3px solid #1b5f9e; outline-offset: 2px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#hint { margin: 10px 0 22px; min-height: 3em; }
+#form > .buttons { position: sticky; bottom: 0; z-index: 1; margin: 0 -4px; padding: 10px 4px;
+                   background: var(--paper); }
+#hint { margin: 0 0 22px; min-height: 3em; }
 
 /* The tag */
 .tag { --colour: var(--p4); display: grid; grid-template-columns: 168px minmax(0, 1fr);
