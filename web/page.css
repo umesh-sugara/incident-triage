@@ -140,6 +140,7 @@ progress::-moz-progress-bar { background: var(--soft); }
 .record p { margin: 2px 0 0; }
 .record code { display: inline-block; margin-right: 10px; font: 400 13px var(--code); color: var(--soft); }
 .text { white-space: pre-line; }
+#log { overflow-anchor: none; }  /* the browser must not hold the log in place when the answer opens above it */
 #steps { margin: 0; padding: 0; list-style: none; }
 #steps li { border-top: 1px solid var(--line); }
 #steps summary { display: grid; grid-template-columns: 74px 130px minmax(0, 1fr); gap: 4px 12px;
