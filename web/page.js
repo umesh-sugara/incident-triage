@@ -1,5 +1,5 @@
 // Draws what the server says about a run. All texts are put on the page as text, never as HTML.
-"use strict";
+// Loaded as a module, so that no browser extension can replace a name of this file, such as `open`.
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(done => setTimeout(done, ms));

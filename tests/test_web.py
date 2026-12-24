@@ -559,6 +559,12 @@ def test_the_page_loads_nothing_from_outside_and_runs_only_its_own_script(page):
         assert page.get(path).status_code == 404, path
 
 
+def test_no_browser_extension_can_replace_a_function_of_the_page(page):
+    """An ad blocker sets its own `window.open`. In a plain script that was also the page's `open`,
+    so no button and no tab did anything. The names of a module are its own."""
+    assert re.findall(r"<script[^>]*>", page.get("/").text) == ['<script src="/page.js" type="module">']
+
+
 def test_texts_are_never_put_on_the_page_as_html():
     script = (Path(server.__file__).parent / "page.js").read_text(encoding="utf-8")
     for way in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(",
