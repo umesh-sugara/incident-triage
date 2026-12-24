@@ -331,7 +331,7 @@ def _guide(decision: dict, cards: list[dict], events: list[TraceEvent], world: W
 def _step(e: TraceEvent) -> dict:
     reply = e.output.get("reply") if isinstance(e.output, dict) else None
     title, note = _in_words(e)
-    return {"title": title, "note": note, "time": e.time, "model": e.model, "cost": e.cost,
+    return {"step": e.step, "title": title, "note": note, "time": e.time, "model": e.model, "cost": e.cost,
             "ms": reply and reply["ms"]}
 
 

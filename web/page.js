@@ -12,6 +12,9 @@ let known;               // the examples, services and names from /api/start
 let current = null;      // the ID of the run on the page
 let shown = null;        // that run, as the server last described it
 let sending = false;
+let asked = null;        // the button behind the run in progress: "saved" or "live"
+let since = 0;           // when that run was asked for
+let from = "";           // the address of the page at that moment
 let turn = 0;            // counts what was asked for, so that only the last choice is shown
 const confirming = new Set();  // high-impact actions that were clicked once
 const drawn = new Map();
@@ -78,13 +81,21 @@ function pick(id) {
 function drawForm() {
   const example = chosen(), same = unchanged();
   const busy = sending || shown?.state === "running";
-  $("saved").disabled = busy || !same;
-  $("live").disabled = busy || !written().text;
+  for (const [id, name, working] of [["saved", "Replay saved answers", "Replaying\u2026"],
+                                     ["live", "Ask the AI now", known.keys ? "Asking the AI\u2026" : "Working\u2026"]]) {
+    const pressed = busy && asked === id;
+    $(id).disabled = busy;
+    $(id).textContent = pressed ? working : name;
+    $(id).classList.toggle("working", pressed);
+  }
+  // A report without saved answers has only one button, because the other one could do nothing.
+  $("saved").hidden = !same && !(busy && asked === "saved");
+  $("live").classList.toggle("main", $("saved").hidden);
   $("hint").textContent = [
     same ? "\u201cReplay\u201d shows the answer the AI gave in the last evaluation, at once and for free. "
         + "\u201cAsk the AI now\u201d sends the same report to the AI again."
-      : example ? "The report was changed, so its saved answers no longer fit. Only the AI can answer."
-      : "Your own report is always answered live.",
+      : example ? "The report was changed, so it has no saved answers to replay."
+      : "Your own report has no saved answers to replay. Write what happened and press \u201cAsk the AI now\u201d.",
     !known.keys && "No AI key is set here, so a live report is answered by the rules alone and a person decides.",
   ].filter(Boolean).join(" ");
   const count = example?.system.length ?? 0;
@@ -94,32 +105,52 @@ function drawForm() {
 }
 
 async function start(answers) {
-  const mine = ++turn;
+  if (!written().text) {
+    say("Write what happened first.");
+    return $("text").focus();
+  }
+  const mine = ++turn, before = { id: current, run: shown };
+  current = shown = null;
   sending = true;
+  asked = answers;
+  since = Date.now();
+  from = location.hash;
   say("");
-  drawForm();
+  clear();
+  drawProgress([]);
+  reveal();
+  const late = setTimeout(() => mine === turn && drawProgress([], true), 5000);
   try {
     const { id } = await call("/api/runs", { example: chosen()?.id ?? null, answers, ...written() });
     if (mine !== turn) return;
-    sending = false;
-    go(id);
+    if (!$("triage").hidden) return go(id, answers);
+    sending = false;  // another tab is open: go on behind it
+    $("to-triage").href = `#${id}`;
+    watch(id);
   } catch (error) {
     if (mine !== turn) return;
     sending = false;
-    if (!current) drawEmpty();
+    if (before.run) {
+      current = before.id;
+      show(before.run);
+    } else drawEmpty();
     say(error.message);
     drawForm();
+  } finally {
+    clearTimeout(late);
   }
 }
 
 // The run
 
 async function watch(id) {
-  let first = true;
+  const stepping = asked !== null;
+  let first = true, seen = 0;
   current = id;
   shown = { state: "running" };
+  if (!asked) since = Date.now();
   clear();
-  drawBusy("Opening the run");
+  drawProgress([]);
   while (current === id) {
     try {
       const run = await call(`/api/runs/${encodeURIComponent(id)}`);
@@ -131,10 +162,14 @@ async function watch(id) {
         fill(run.report);
         first = false;
       }
+      // A quick run is over before anyone sees it, so a run started here shows its steps one by one.
+      while (stepping && seen < run.steps.length) {
+        drawProgress(run.steps.slice(0, ++seen));
+        await wait(130);
+        if (current !== id) return;
+      }
       show(run);
-      // On a phone the result stands below the form, and on a small window it may be scrolled away.
-      const { top } = $("verdict").getBoundingClientRect();
-      if (opens && (top < 0 || top > innerHeight / 2)) $("verdict").scrollIntoView();
+      if (opens) reveal();
       if (run.state !== "running") return;
       await wait(700);
     } catch (error) {
@@ -159,7 +194,57 @@ function clear() {
   drawForm();
 }
 
-const drawBusy = step => draw("verdict", { state: "running", step }, verdict);
+// On a phone the result stands below the form, and on a small window it may be scrolled away.
+function reveal() {
+  const { top } = $("verdict").getBoundingClientRect();
+  if (top < 0 || top > innerHeight / 2) $("verdict").scrollIntoView();
+}
+
+// The stages of a run, each with the steps of the log that belong to it. The first one completes it.
+const STAGES = {
+  "Report": ["report"], "System data": ["lookups"], "Safety rules": ["safety"],
+  "AI agent": ["ai_answer", "ai_lookup", "ai_unavailable", "embedding", "embedding_unavailable"],
+  "Decision model": ["decision_model", "decision_model_unavailable"],
+  "Scoring rules": ["points"],
+  "Decision": ["decision", "reviewer_lookup", "reviewer_answer", "reviewer_unavailable"],
+};
+function drawProgress(steps, slow = false) {
+  draw("verdict", { steps, slow, answers: asked }, progress);
+  const [title, text] = [...$("verdict").querySelectorAll("h2, p")].map(part => part.textContent);
+  const news = slow ? text : title;
+  if ($("status").textContent !== news) $("status").textContent = news;  // for a screen reader
+}
+const elapsed = () => {
+  const passed = Math.floor((Date.now() - since) / 1000);
+  return `${Math.floor(passed / 60)}:${String(passed % 60).padStart(2, "0")}`;
+};
+setInterval(() => {
+  const plate = $("verdict").querySelector(".busy .plate");
+  if (plate) plate.textContent = elapsed();
+}, 200);
+
+function progress({ steps, slow, answers }) {
+  const stages = Object.entries(STAGES).map(([name, [completes, ...others]]) => {
+    const own = steps.filter(({ step }) => step === completes || others.includes(step));
+    return { name, last: own.at(-1), complete: own.some(({ step, note }) =>
+      step === completes && !note.startsWith("Not usable")) };
+  });
+  const latest = stages.findLastIndex(stage => stage.last);
+  const now = latest + (latest < 0 || stages[latest].complete ? 1 : 0);
+  const [title, text] = {
+    saved: ["Replaying the saved answers", "The AI gave these answers in the last evaluation. It is not asked again."],
+    live: known.keys ? ["Asking the AI", "This usually takes 10 to 30 seconds."]
+      : ["Answering by the rules", "No AI key is set here, so the rules answer alone and a person decides."],
+  }[answers] ?? ["Triage is running", "Every step is written to the log."];
+  return el("div", { className: "tag busy" }, el("div", { className: "plate", ariaHidden: "true" }, elapsed()),
+    el("div", { className: "body" }, el("h2", {}, title),
+      el("p", {}, slow ? "Still waiting for the server. After a quiet while it needs about a minute to wake up." : text),
+      el("ol", { className: "stages" }, stages.map(({ name, last, complete }, i) =>
+        el("li", { className: i > now ? "" : i === now ? "now" : complete ? "done" : "none",
+                   ariaCurrent: i === now ? "step" : null },
+          name, i < now && !complete && el("span", { className: "soft" }, "no answer"),
+          i === now && last && el("span", { className: "soft" }, `${last.title}: ${last.note}`))))));
+}
 
 const drawEmpty = () => draw("verdict", "nothing yet", () => el("div", { className: "tag empty" },
   el("div", { className: "plate" }, "P?"),
@@ -170,14 +255,17 @@ const drawEmpty = () => draw("verdict", "nothing yet", () => el("div", { classNa
 function show(run) {
   const { state, error, started, answers, report, result } = run;
   shown = run;
-  draw("verdict", {
-    state, error, started, answers, report, step: state === "running" && run.steps.at(-1).title,
-    decision: result?.decision, reviewed: Boolean(result?.review), person: result?.person,
+  if (state !== "running") asked = null;
+  else asked ??= answers;
+  if (state === "running" && !result) drawProgress(run.steps);
+  else draw("verdict", {
+    state, error, started, answers, report, ai: Boolean(result?.ai),
+    ended: run.steps.find(({ step }) => step === "decision")?.time, decision: result?.decision, reviewed: Boolean(result?.review), person: result?.person,
     actions: result?.cards.length,
     waits: result?.cards.some(card => card.state === "waiting"), stopped: Boolean(result?.guide?.stopped),
   }, verdict);
   // Read aloud by a screen reader, without the report and the reasons again.
-  const news = [...$("verdict").querySelectorAll(".plate, h2, .next")].map(part => part.textContent).join(". ");
+  const news = [...$("verdict").querySelectorAll(".tag:not(.busy) .plate, h2, .next")].map(part => part.textContent).join(". ");
   if ($("status").textContent !== news) $("status").textContent = news;
   $("decide").hidden = !result;
   draw("settle", result && { decision: result.decision, person: result.person }, settling);
@@ -192,18 +280,17 @@ function show(run) {
 }
 
 function verdict(run) {
-  const mode = run.answers === "saved" ? "Replay of saved answers" : "Live run";
+  const mode = run.answers === "saved" ? "Replay of saved answers" : !run.decision ? "Live run"
+    : `Live run, answered by ${run.ai ? "the AI" : "the rules alone"} in ${seconds(new Date(run.ended) - new Date(run.started))}`;
   const about = [run.started && el("p", { className: "mode" }, `${mode}, ${day(run.started)}`),
                  run.report && el("blockquote", {}, run.report.text)];
   const { decision, reviewed, person, actions, waits, stopped } = run;
   if (!decision) {
     const [title, text] = {
-      running: ["Triage is running", run.step],
       failed: ["Stopped by an error", `Nothing was decided. Handle this report by hand. ${run.error}`],
       interrupted: ["Cut off", "The program was stopped during this run, so nothing was decided. Run it again."],
     }[run.state];
-    return el("div", { className: `tag ${run.state === "running" ? "busy" : "stop"}` },
-              el("div", { className: "plate" }, run.state === "running" ? "…" : "!"),
+    return el("div", { className: "tag stop" }, el("div", { className: "plate" }, "!"),
               el("div", { className: "body" }, el("h2", {}, title), el("p", {}, text), about));
   }
   const open = decision.route === "person" && !person;
@@ -559,9 +646,9 @@ function details({ version, problem, change, decision, setup, metrics }) {
 // The start
 
 // Opens a run, or none. Setting location.hash would report the change late, when something else may be chosen.
-function go(id = "") {
+function go(id = "", answers = null) {
   window.history[location.hash ? "pushState" : "replaceState"](null, "", `#${id}`);
-  open();
+  open(answers);
 }
 
 function showTab() {
@@ -574,22 +661,22 @@ function showTab() {
   return page;
 }
 
-function open() {
+function open(answers = null) {
   const id = location.hash.slice(1), page = showTab();
-  turn++;  // whoever goes elsewhere is not pulled back by an answer that comes late
-  sending = false;
-  drawForm();
   if (page !== "triage") {
-    $("to-triage").href = `#${current ?? ""}`;  // back to the run that was open
+    $("to-triage").href = sending ? from || "#" : `#${current ?? ""}`;  // back to the run that was open
     return page === "history" ? openHistory() : null;
   }
-  if (id) return id === current ? null : watch(id);
+  turn++;  // whoever chooses something else is not pulled back by an answer that comes late
+  sending = false;
+  drawForm();
+  if (id && id === current) return null;
+  asked = answers;
+  if (id) return watch(id);
   current = shown = null;
   say("");
   clear();
-  if (!unchanged()) return drawEmpty();
-  drawBusy("Sending the report");
-  start("saved");
+  return unchanged() ? start("saved") : drawEmpty();
 }
 
 async function begin() {
@@ -613,7 +700,8 @@ async function begin() {
   $("form").onsubmit = event => event.preventDefault();
   $("saved").onclick = () => start("saved");
   $("live").onclick = () => start("live");
-  window.onhashchange = open;
+  // Coming back from another tab leaves a report that is still being sent alone.
+  window.onhashchange = () => sending && location.hash === from ? showTab() : open();
   open();
 }
 

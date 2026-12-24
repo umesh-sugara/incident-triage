@@ -572,6 +572,18 @@ def test_a_report_with_html_comes_back_as_plain_text(page):
     assert run.headers["content-type"] == "application/json" and run.json()["report"]["text"] == text
 
 
+def test_the_progress_of_a_run_knows_every_step_up_to_the_decision(page):
+    """The page sorts the steps of the log into stages. One that it does not know would be left out."""
+    script = (Path(server.__file__).parent / "page.js").read_text(encoding="utf-8")
+    known = set(re.findall(r'"([a-z_]+)"', re.search(r"const STAGES = \{(.*?)\};", script, re.S)[1]))
+    runs = [start(page, example) for example in server.EXAMPLES] + [start(page, None, "live")]
+    for run in runs:
+        begun, *steps = [s["step"] for s in run["steps"]]
+        assert begun == "run" and set(steps[:steps.index("decision") + 1]) <= known
+    assert "ai_answer" in [s["step"] for s in runs[0]["steps"]]
+    assert "ai_unavailable" in [s["step"] for s in runs[-1]["steps"]]
+
+
 # How it works
 
 def test_no_function_of_the_page_replaces_another_one():

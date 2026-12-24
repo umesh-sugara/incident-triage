@@ -58,6 +58,12 @@ button.main:hover:enabled { background: #2f4139; }
 button.danger { background: var(--p1); border-color: var(--p1); color: #fff; }
 button.danger:hover:enabled { background: #a01511; }
 button:disabled { opacity: .4; cursor: not-allowed; }
+button.working { opacity: 1; background: var(--yellow); color: var(--ink); cursor: progress; }
+button.working::before, .stages .now::before {
+  content: ""; display: inline-block; box-sizing: border-box; width: 13px; height: 13px; margin-right: 9px;
+  border: 2.5px solid; border-right-color: transparent; border-radius: 50%; vertical-align: -1px;
+  animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
 :focus-visible { outline: 3px solid #1b5f9e; outline-offset: 2px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #form > .buttons { position: sticky; bottom: 0; z-index: 1; margin: 0 -4px; padding: 10px 4px;
@@ -84,8 +90,14 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .tag.open { box-shadow: inset 2px 0 var(--colour), inset -2px -2px var(--colour); }
 .tag.empty, .tag.busy { border-style: dashed; }
 .tag.empty .plate { opacity: .45; }
-.tag.busy .plate { animation: wait 1.2s ease-in-out infinite alternate; }
-@keyframes wait { to { opacity: .45; } }
+.tag.busy .plate { font-size: 60px; font-variant-numeric: tabular-nums; }
+.stages { margin: 10px 0 4px; padding: 0; list-style: none; }
+.stages li { padding: 2px 0; color: var(--soft); }
+.stages li::before { content: "\25CB"; display: inline-block; width: 13px; margin-right: 9px; text-align: center; }
+.stages .done { color: var(--ink); } .stages .done::before { content: "\2713"; font-weight: 700; }
+.stages .none::before { content: "\2013"; }
+.stages .now { color: var(--ink); font-weight: 600; }
+.stages span { margin-left: 10px; font-weight: 400; }
 blockquote { margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); color: var(--soft); }
 .mode { margin: 14px 0 0; font: 600 13px var(--head); color: var(--soft); }
 
@@ -242,4 +254,4 @@ tbody th { font-weight: 600; }
   #steps summary { grid-template-columns: 70px minmax(0, 1fr); }
   #steps .note, #steps .model { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { .tag.busy .plate { animation: none; } }
+@media (prefers-reduced-motion: reduce) { button.working::before, .stages .now::before { animation: none; } }
