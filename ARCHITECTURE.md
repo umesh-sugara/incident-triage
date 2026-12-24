@@ -100,7 +100,7 @@ src/triage/
 web/             one page, three tabs: Triage (report, reasoning, evidence, approval
                  card, steps, log), How it works (the flow as a diagram, one short
                  panel per step) and Version history (step 6)
-  server.py      starts a run and shows what its log holds; replays saved answers for the examples.
+  server.py      starts a run and shows what its log holds; replays saved answers for the test cases.
                  Answers this computer only, or its public address when Render runs it
   page.html, page.css, page.js
 data/            fictional services, runbooks, past incidents
@@ -147,7 +147,7 @@ README.md        how to start it, a walkthrough, the results and the limits
 
 `deepseek-v4.1-flash:1214`, then `deepseek-v4.1-flash:1017`, then `glm-5.3-flash` (all Ollama cloud), then `gemini-3.5-flash-lite` (Google). The next model is used only on an error, a timeout or an invalid result, never because the AI was unsure. The reviewer, if turned on, uses `glm-5.3-flash`, or `gemini-3.5-flash-lite` if GLM gave the first answer.
 
-Decision models: `gemini-decision-2` (Google), then `clef-2` (Ollama cloud). An unusable answer goes straight to the next one. Offline mode replays saved answers for a few demo cases and says so on screen.
+Decision models: `gemini-decision-2` (Google), then `clef-2` (Ollama cloud). An unusable answer goes straight to the next one. The page replays the saved answers of all 500 test cases without a key and says so on screen.
 
 ## Test data
 

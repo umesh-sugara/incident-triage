@@ -534,6 +534,13 @@ def show(c: dict) -> None:
     print(f"  wrong: {problems(c) or 'nothing'}")
 
 
+def one_model_each(settings: Settings) -> Settings:
+    """One fixed model of each kind, otherwise the result would be a mix of several."""
+    return settings.model_copy(update={
+        n: part.model_copy(update={"order": part.order[:1]})
+        for n, part in (("models", settings.models), ("decision_model", settings.decision_model))})
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -570,10 +577,7 @@ def main() -> int:
         settings = settings.model_copy(update={
             part: getattr(settings, part).model_copy(update=change)
             for part, change in EARLIER[name].items()})
-    # One fixed model of each kind, otherwise the result would be a mix of several.
-    settings = settings.model_copy(update={
-        n: part.model_copy(update={"order": part.order[:1]})
-        for n, part in (("models", settings.models), ("decision_model", settings.decision_model))})
+    settings = one_model_each(settings)
 
     part = "final" if args.final else "build"
     cases = [c for c in load_cases(part) + ([] if args.quick else load_reworded(part))

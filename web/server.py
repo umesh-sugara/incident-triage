@@ -26,8 +26,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import Field, StringConstraints, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from evals.run import ANSWERS, VERSIONS, SavedAnswers, saved_versions, test_sets
-from evals.scenarios import load_scenarios
+from evals.run import (
+    ANSWERS, VERSIONS, SavedAnswers, one_model_each, saved_versions, test_sets,
+)
+from evals.scenarios import WORDINGS, Scenario, load_scenarios, load_wordings
 from triage import guide
 from triage.actions import MockTools, NotAllowed, answer_card, settle, stop_reason
 from triage.llm import (
@@ -46,13 +48,59 @@ from triage.trace import RUNS, Trace
 HERE = Path(__file__).resolve().parent
 HOST, PORT = "127.0.0.1", 8321
 AT_ONCE = 4  # runs at the same time
-# At least one for every incident type. The titles do not give the answer away.
-EXAMPLES = {
-    "S-001": "Login fails since lunch", "S-030": "Member export and an odd request",
-    "S-026": "Queue alert, number 14", "S-012": "City names cut off",
-    "S-043": "\u201capp not working\u201d", "S-022": "Chat error alert",
-    "S-042": "Clean-up job still running", "S-008": "Member says she was hacked",
+# One title for every scenario of the evaluation. The titles do not give the answer away.
+TITLES = {
+    "build": {
+        "S-001": "Login fails since lunch", "S-002": "Support queue filling up",
+        "S-003": "Suggestions tab is empty", "S-004": "Slow pay screen for one bank",
+        "S-005": "Login of a developer who left", "S-007": "Caller who hung up",
+        "S-008": "Member says she was hacked", "S-009": "Login alert for one address",
+        "S-010": "Search is painfully slow", "S-011": "Old photos show grey",
+        "S-012": "City names cut off", "S-013": "Chat feels a bit off",
+        "S-014": "Colour of the unread dot", "S-015": "Something has not arrived",
+        "S-017": "Photo \u201cfile too large\u201d", "S-018": "An evening that went wrong",
+        "S-020": "App \u201cacts strange\u201d", "S-021": "No picture upload since the update",
+        "S-022": "Chat error alert", "S-024": "Refund still processing",
+        "S-025": "Yearly plan payment fails", "S-026": "Queue alert, number 14",
+        "S-027": "Colour of the pay button", "S-028": "Member pages do not open in admin",
+        "S-029": "Receipt with the wrong details", "S-030": "Member export and an odd request",
+        "S-031": "Gateway alert, 502 errors", "S-033": "More blank photos in the gallery",
+        "S-034": "Reports export without a date", "S-035": "UPI payments not confirmed",
+        "S-036": "CPU warning from a worker", "S-039": "214 payments without a record",
+        "S-041": "Cannot send a chat message", "S-042": "Clean-up job still running",
+        "S-043": "\u201capp not working\u201d", "S-044": "Wrong word on the login button",
+        "S-047": "Admin search and accents", "S-048": "Email about a changed password",
+        "S-049": "Profile text empty after buying", "S-050": "Age filter finds nobody",
+    },
+    "final": {
+        "S-006": "Old address on receipts", "S-016": "Unknown name in the chat list",
+        "S-019": "Chat list is empty", "S-023": "Profile changes not saved",
+        "S-032": "Wheel keeps turning after the code", "S-037": "Login check, state unknown",
+        "S-038": "Heart button does nothing", "S-040": "Login code for \u201cMeera\u201d",
+        "S-045": "Messages stuck with a clock", "S-046": "Daily matches page is empty",
+    },
 }
+EXAMPLES = ["S-001", "S-030", "S-026", "S-012", "S-043", "S-022", "S-042", "S-008"]  # every type
+# To start a report of one's own from: one for every type, also when only the rules answer. "example"
+# is the scenario whose system data fits, or None for a quiet day.
+SAMPLES = [
+    {"title": "Paying by UPI fails", "example": "S-035", "source": "user", "service": "payment-service",
+     "text": "I tried to pay for the gold plan by UPI three times and it fails with an error. "
+             "My card works."},
+    {"title": "Nobody can log in", "example": "S-022", "source": "support", "service": "chat-service",
+     "text": "Nobody can log in or send a message. The phones have not stopped ringing for ten minutes."},
+    {"title": "Late push messages", "example": "S-026", "source": "support",
+     "service": "notification-service",
+     "text": "Members say push messages about new matches arrive two hours late since last night."},
+    {"title": "Stranger in my account", "example": None, "source": "user", "service": None,
+     "text": "Someone logged in to my account and sent messages to my matches. I never wrote them."},
+    {"title": "Photos gone", "example": None, "source": "support", "service": "profile-service",
+     "text": "A member says all her photos and her profile text are gone after she changed her phone."},
+    {"title": "Wrong button colour", "example": None, "source": "employee", "service": "chat-service",
+     "text": "The send button in the chat has the wrong colour on Android. Messages work fine."},
+    {"title": "App behaves strangely", "example": None, "source": "user", "service": None,
+     "text": "the app is behaving strangely since yesterday, please help"},
+]
 STEP_RESULTS = {"as_expected": "Done, as expected", "skipped": "Skipped",
                 "unexpected": "Something unexpected"}
 QUIET_DAY = Moment(health=[], deployments=[], open_incidents=[])
@@ -67,7 +115,7 @@ HEADERS = {
 
 
 class RunForm(Shape):
-    example: str | None  # its system data is used, also for a report of one's own
+    example: str | None  # the ID of a case: its system data is used, also for a report of one's own
     answers: Literal["saved", "live"]
     # The page takes 5000 characters. The rest is room for what the step guide found.
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
@@ -105,7 +153,9 @@ def make_app(settings: Settings, folder: Path = RUNS / "web", ask: Ask = ask_pro
     app = FastAPI(openapi_url=None)  # this also turns off its documentation pages
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*names])
     world = load_world()
-    examples = {s.id: s for s in load_scenarios("build") if s.id in EXAMPLES}
+    issues = {part: load_scenarios(part) for part in TITLES}
+    cases = {s.id: s for part in TITLES for s in issues[part] + load_wordings(part)}
+    offered = [_issue(part, s, cases) for part in TITLES for s in issues[part]]
     pool, running = ThreadPoolExecutor(AT_ONCE), set()
 
     @app.middleware("http")
@@ -121,7 +171,9 @@ def make_app(settings: Settings, folder: Path = RUNS / "web", ask: Ask = ask_pro
     def run(trace: Trace, incident: Incident, moment: Moment, saved: bool) -> None:
         try:
             answers = saved_answers(ANSWERS) if saved else None
-            outcome = triage(incident, Sources(moment, world), settings, trace,
+            # The evaluation, which saved the answers, asked one model of each kind.
+            outcome = triage(incident, Sources(moment, world),
+                             one_model_each(settings) if saved else settings, trace,
                              answers or ask, answers.judge if answers else judge,
                              answers.embed if answers else embed)
             for action in outcome.decision.actions:
@@ -163,11 +215,10 @@ def make_app(settings: Settings, folder: Path = RUNS / "web", ask: Ask = ask_pro
     def start() -> dict:
         return {
             "keys": any(load_key(name) for name in ("OLLAMA_API_KEY", "GEMINI_API_KEY")),
-            "examples": [{"id": id, "title": title, **_report(examples[id].incident),
-                          "system": system(examples[id].moment)} for id, title in EXAMPLES.items()],
+            "issues": offered, "examples": EXAMPLES, "samples": SAMPLES,
             "services": [{"name": s.name, "does": s.does} for s in world.services.values()],
             "names": {"types": TYPE_NAMES, "actions": ACTION_NAMES, "unknowns": UNKNOWN_NAMES,
-                      "results": STEP_RESULTS},
+                      "results": STEP_RESULTS, "wordings": {"": "as first reported"} | WORDINGS},
         }
 
     @app.get("/api/versions")
@@ -177,7 +228,7 @@ def make_app(settings: Settings, folder: Path = RUNS / "web", ask: Ask = ask_pro
 
     @app.post("/api/runs", status_code=201)
     def begin(form: RunForm) -> dict:
-        example = examples.get(form.example)
+        example = cases.get(form.example)
         if form.example and not example:
             raise HTTPException(422, "There is no such example")
         if form.service and form.service not in world.services:
@@ -185,7 +236,7 @@ def make_app(settings: Settings, folder: Path = RUNS / "web", ask: Ask = ask_pro
         written = {"text": form.text, "source": form.source, "service": form.service}
         unchanged = example and written == _report(example.incident)
         if form.answers == "saved" and not unchanged:
-            raise HTTPException(409, "Saved answers belong to the unchanged examples only. "
+            raise HTTPException(409, "Saved answers belong to the unchanged cases only. "
                                      "Ask the AI for this report")
         now = datetime.now()
         id = f"{now:%Y%m%d-%H%M%S}-{token_hex(3)}"
@@ -277,6 +328,16 @@ def view(id: str, events: list[TraceEvent], busy: bool, world: World) -> dict:
         "answers": begun.get("answers"), "example": begun.get("example"),
         "report": _report(Incident.model_validate(output["report"])) if "report" in output else None,
         "steps": [_step(e) for e in events], "result": result,
+    }
+
+
+def _issue(part: str, original: Scenario, cases: dict[str, Scenario]) -> dict:
+    """One scenario with all its wordings, by their letter. The original has none."""
+    return {
+        "id": original.id, "set": part, "title": TITLES[part][original.id],
+        "source": original.incident.source, "service": original.incident.service,
+        "texts": {letter: cases[original.id + letter].incident.text for letter in ["", *WORDINGS]},
+        "system": system(original.moment),
     }
 
 

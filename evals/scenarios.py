@@ -146,22 +146,24 @@ def load_cases(part: str | Path) -> list[Case]:
     return [Case(scenario=s, expected=e) for s, e in zip(scenarios, expected)]
 
 
-def load_reworded(part: str | Path) -> list[Case]:
-    """`part` is "build" or "final". The same scenarios in other words: the facts and the
-    expected answer stay the same."""
+def load_wordings(part: str | Path) -> list[Scenario]:
+    """`part` is "build" or "final". The same scenarios in other words: the facts stay the same.
+    Without the expected answers, like load_scenarios."""
     texts = TypeAdapter(dict[str, dict[str, str]]).validate_json(
         (ROOT / "evals" / part / "reworded.json").read_bytes())
-    cases = {c.scenario.id: c for c in load_cases(part)}
-    if set(texts) != set(cases):
+    originals = {s.id: s for s in load_scenarios(part)}
+    if set(texts) != set(originals):
         raise ValueError(f"{part}/reworded.json must have the same scenarios as {part}")
-    found = []
-    for id, wordings in texts.items():
-        for letter, text in wordings.items():
-            s, e = cases[id].scenario, cases[id].expected
-            s = s.model_dump() | {"id": id + letter,
-                                  "incident": s.incident.model_dump() | {"text": text}}
-            found.append(Case(scenario=s, expected=e.model_dump() | {"scenario_id": id + letter}))
-    return found
+    return [Scenario.model_validate(originals[id].model_dump() | {
+                "id": id + letter, "incident": originals[id].incident.model_dump() | {"text": text}})
+            for id, wordings in texts.items() for letter, text in wordings.items()]
+
+
+def load_reworded(part: str | Path) -> list[Case]:
+    """The other wordings with their expected answers, which stay the same too."""
+    expected = {c.scenario.id: c.expected for c in load_cases(part)}
+    return [Case(scenario=s, expected=expected[s.id[:-1]].model_dump() | {"scenario_id": s.id})
+            for s in load_wordings(part)]
 
 
 def _numbers(text: str) -> set[str]:

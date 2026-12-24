@@ -22,9 +22,31 @@
     <form id="form">
       <h2>Report</h2>
       <fieldset>
-        <legend>Start from an example, or write your own</legend>
-        <div id="examples"></div>
+        <legend>Choose a report, or write your own</legend>
+        <div id="lists">
+          <label><input type="radio" name="list" value="examples">Examples</label>
+          <label><input type="radio" name="list" value="build">400 cases</label>
+          <label><input type="radio" name="list" value="final">100 unseen</label>
+          <label><input type="radio" name="list" value="own">My own</label>
+        </div>
       </fieldset>
+      <p id="list-about" class="soft"></p>
+      <div id="pick">
+        <input id="search" type="search" aria-label="Search the reports" placeholder="Search, such as: payment, login, chat">
+        <fieldset id="issues" aria-label="Issues"></fieldset>
+        <p id="found" class="soft" role="status"></p>
+        <label id="wordings">Written as
+          <select id="wording"></select>
+        </label>
+      </div>
+      <div id="own">
+        <p id="samples"></p>
+        <label>System data at that moment
+          <select id="moment"><option value="">A quiet day, nothing unusual</option></select>
+        </label>
+        <p class="soft">On a quiet day nothing in the system explains a failure, so the answer is often
+          “Needs more information”. Choose the day of an issue to give the assistant evidence.</p>
+      </div>
       <label>What was reported
         <textarea id="text" rows="6" maxlength="5000" required></textarea>
       </label>

@@ -43,12 +43,25 @@ textarea, select, input:not([type=radio]) {
   display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--sheet);
   color: inherit; border: 1px solid #87938c; border-radius: 2px; font: 400 15px/1.45 var(--body); }
 textarea { resize: vertical; }
-#examples { margin-bottom: 16px; border-top: 1px solid var(--line); }
+#lists { display: grid; grid-template-columns: repeat(4, auto); margin-bottom: 10px; border: 1.5px solid var(--ink); }
+#lists label { position: relative; margin: 0; padding: 7px 4px; font: 600 14px var(--head); text-align: center;
+               cursor: pointer; }
+#lists label + label { border-left: 1px solid var(--ink); }
+#lists label:hover { background: #d5dbd4; }
+#lists label:has(:checked) { background: var(--ink); color: var(--sheet); }
+#lists label:has(:focus-visible) { outline: 3px solid #1b5f9e; outline-offset: 2px; z-index: 1; }
+#lists input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+#search { margin: 0 0 10px; }
+#issues { position: relative; max-height: 312px; margin-bottom: 6px; overflow-y: auto; border: 1px solid var(--line); }
+#found { min-height: 1.5em; }
+#samples { line-height: 1.7; }
 .example { display: flex; gap: 10px; align-items: center; margin: 0; padding: 7px 8px; cursor: pointer;
            border-bottom: 1px solid var(--line); font-weight: 400; font-size: 15px; }
 .example:hover { background: #dde2dc; }
 .example:has(:checked) { background: var(--sheet); font-weight: 600; }
+.example:last-child { border-bottom: 0; }
 .example input { margin: 0; accent-color: var(--ink); }
+.example code { margin-left: auto; font: 400 12.5px var(--code); color: var(--soft); white-space: nowrap; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 button { padding: 9px 16px; border: 1.5px solid var(--ink); border-radius: 2px; background: transparent;
          color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from evals import run as evaluation
 from evals.run import SavedAnswers
+from evals.scenarios import load_cases
 from triage.agent import AT_ONCE
 from triage.llm import Reply, Unavailable
 from triage.models import ACTION_NAMES, HIGH_IMPACT, IncidentType
@@ -37,9 +38,15 @@ def open_page(folder, settings=SETTINGS, ask=no_provider, judge=no_provider) -> 
                       base_url="http://127.0.0.1:8321")
 
 
+def offered(page) -> dict[str, dict]:
+    """Every report that the page has a saved answer for, by the ID of its case."""
+    return {issue["id"] + letter: {"text": text, "source": issue["source"], "service": issue["service"]}
+            for issue in page.get("/api/start").json()["issues"]
+            for letter, text in issue["texts"].items()}
+
+
 def form(page, example=None, answers="saved", **change) -> dict:
-    known = {e["id"]: e for e in page.get("/api/start").json()["examples"]}
-    values = {k: known[example][k] for k in ("text", "source", "service")} if example else {
+    values = offered(page)[example] if example else {
         "text": "The heart button does nothing", "source": "user", "service": None}
     return {"example": example, "answers": answers, **values, **change}
 
@@ -85,6 +92,52 @@ def test_every_example_replays_its_saved_answers_without_a_provider(page):
         assert run["result"]["ai"] and run["result"]["estimate"]
         types.add(run["result"]["decision"]["final_type"])
     assert types == set(get_args(IncidentType))
+
+
+def recorded(cases: int) -> dict[str, dict]:
+    """The decisions of the last version in the evaluation, without the IDs of the run."""
+    file = server.VERSIONS / str(cases) / "V4.2.json"
+    return {case["id"]: plain(case["decision"])
+            for case in json.loads(file.read_text(encoding="utf-8"))["cases"]}
+
+
+def plain(decision: dict) -> dict:
+    return decision | {"actions": [{k: v for k, v in action.items() if k != "id"}
+                                   for action in decision["actions"]]}
+
+
+def test_the_page_offers_all_cases_by_issue(page):
+    start, cases = page.get("/api/start").json(), offered(page)
+    titles = {issue["title"] for issue in start["issues"]}
+    assert len(titles) == len(start["issues"]) == 50 and all(titles)
+    for part, count in ("build", 400), ("final", 100):
+        issues = [issue for issue in start["issues"] if issue["set"] == part]
+        assert sum(len(issue["texts"]) for issue in issues) == count
+        assert {issue["id"] + letter for issue in issues for letter in issue["texts"]} == set(recorded(count))
+        assert f">{count} " in page.get("/").text  # the name of the list on the page
+    assert set(start["names"]["wordings"]) == set(start["issues"][0]["texts"])
+    assert set(start["examples"]) <= set(cases)
+
+
+# One of each wording. For the last three the only model of the evaluation gave no usable answer.
+@pytest.mark.parametrize("cases, id", [
+    (400, "S-012a"), (400, "S-024b"), (400, "S-009c"), (400, "S-018d"), (400, "S-031f"),
+    (400, "S-050g"), (400, "S-005i"), (100, "S-046"), (100, "S-019h"), (100, "S-040d"), (100, "S-040e")])
+def test_a_replay_decides_the_same_as_the_evaluation(page, cases, id):
+    run = start(page, id)
+    assert run["state"] == "done" and run["example"] == id, run["error"]
+    assert plain(run["result"]["decision"]) == recorded(cases)[id]
+
+
+def test_the_samples_for_an_own_report_show_every_kind_of_incident_without_a_key(page):
+    start_data, types = page.get("/api/start").json(), []
+    for sample in start_data["samples"]:
+        report = {k: sample[k] for k in ("text", "source", "service")}
+        assert report not in offered(page).values()
+        run = start(page, sample["example"], "live", **report)
+        assert run["state"] == "done", (sample["title"], run["error"])
+        types.append(run["result"]["decision"]["final_type"])
+    assert sorted(types) == sorted(get_args(IncidentType))
 
 
 @pytest.mark.parametrize("change", [
@@ -164,15 +217,18 @@ def test_a_wrong_form_is_refused(page, tmp_path, change):
 
 
 def test_an_example_or_a_service_that_does_not_exist_is_refused(page, tmp_path):
-    for change in {"example": "S-002", "answers": "live"}, {"service": "nope", "answers": "live"}:
+    for change in {"example": "S-999", "answers": "live"}, {"service": "nope", "answers": "live"}:
         assert page.post("/api/runs", json=form(page) | change).status_code == 422
     assert not list(tmp_path.glob("*.jsonl"))
 
 
 def test_the_page_never_gets_the_expected_answers(page):
     start = page.get("/api/start").json()
-    assert {key for example in start["examples"] for key in example} == {
-        "id", "title", "text", "source", "service", "system"}
+    assert {key for issue in start["issues"] for key in issue} == {
+        "id", "set", "title", "source", "service", "system", "texts"}
+    sent = json.dumps(start, ensure_ascii=False)
+    secrets = [case.expected for part in ("build", "final") for case in load_cases(part)]
+    assert not [e.scenario_id for e in secrets if e.why in sent or e.title in sent]
 
 
 def test_the_page_knows_whether_there_is_a_key(page, monkeypatch):

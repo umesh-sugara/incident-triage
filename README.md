@@ -4,7 +4,7 @@ Helps an on-call engineer decide what to do with a noisy incident report. It loo
 
 Everything in it is fictional: the company (a matchmaking app), its services, runbooks, past incidents and reports. All tools are mocks.
 
-- **Live demo:** https://incident-triage-xw82.onrender.com (the first visit may take about a minute). Pick an example and its answer appears. No AI key is set there, so a report you write yourself is answered by the rules alone, and a person has to decide more often.
+- **Live demo:** https://incident-triage-xw82.onrender.com (the first visit may take about a minute). Choose one of the 500 test cases and its answer appears. No AI key is set there, so a report you write yourself is answered by the rules alone, and a person has to decide more often.
 - **One-page design note:** [docs/design-note.md](docs/design-note.md)
 - **Evaluation pack:** [50 scenarios in 500 wordings](evals/build), [how the expected answers are decided](evals/LABELS.md), [results of every version](evals/HISTORY.md)
 - **Architecture and rules that must always hold:** [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -18,7 +18,7 @@ uv sync
 uv run python -m web.server
 ```
 
-Open http://127.0.0.1:8321. The eight examples work **without any key**: choosing one replays the real answers that the AI models gave earlier, and all rules, checks and approvals run live.
+Open http://127.0.0.1:8321. All 500 test cases work **without any key**. Search the 400 build cases or the 100 unseen ones: choosing one replays the real answers that the AI models gave earlier, while all rules, checks and approvals run live.
 
 To ask the AI models now, or to triage a report of your own, copy `.env.example` to `.env` and add a key for [Ollama cloud](https://ollama.com) (language models) and one for Google Gemini (decision model). `.env` is never committed.
 
@@ -32,10 +32,12 @@ The page answers only the computer it runs on, except on the hosting service [Re
 | Start command | `uv run --no-sync python -m web.server` |
 | Environment variables | none |
 
-- **Do not add the AI keys there.** The page has no login, so anyone with the link could spend them. Without keys the eight examples work in full, and a report of your own is answered by the rules alone.
+- **Do not add the AI keys there.** The page has no login, so anyone with the link could spend them. Without keys all 500 test cases work in full, and a report of your own is answered by the rules alone.
 - The free plan stops the page after 15 minutes without a visitor. The next visit starts it again, which takes a minute or more, and deletes the logs of earlier runs.
 
 ## Walkthrough in five minutes
+
+The three cases below are in the "Examples" list. "My own" has samples to start a report of your own from.
 
 **1. A normal case.** Choose "Login fails since lunch".
 

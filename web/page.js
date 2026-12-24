@@ -8,7 +8,10 @@ const day = time => new Date(time).toLocaleString("en-GB",
   { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const clock = time => new Date(time).toLocaleTimeString("en-GB");
 
-let known;               // the examples, services and names from /api/start
+let known;               // the issues, samples, services and names from /api/start
+let list = "examples";   // the open list of reports: "examples", "build", "final" or "own"
+let issue = null;        // the chosen issue, whose system data is used. None is a quiet day
+let letter = "";         // which of its wordings. The original has none
 let current = null;      // the ID of the run on the page
 let shown = null;        // that run, as the server last described it
 let sending = false;
@@ -58,12 +61,20 @@ async function call(path, body) {
 
 // The report form
 
-const chosen = () => known.examples.find(e => e.id === new FormData($("form")).get("example"));
+const LISTS = {
+  examples: "Eight quick examples, at least one for every type of incident.",
+  build: "40 issues, each written in 10 ways. These cases were used to improve the assistant.",
+  final: "10 issues, each written in 10 ways. These cases were kept aside until the final test.",
+  own: "The app is a matchmaking service: login, profiles, photos, search, daily matches, chat, payments and "
+    + "notifications. Write what fails, since when and for how many people.",
+};
+const listed = ({ id, set }) => list === "examples" ? known.examples.includes(id) : set === list;
+const chosen = () => issue && { text: issue.texts[letter], source: issue.source, service: issue.service };
 const written = () => ({ text: $("text").value.trim(), source: $("source").value,
                          service: $("service").value || null });
 const unchanged = () => {
-  const example = chosen(), now = written();
-  return Boolean(example) && Object.keys(now).every(key => now[key] === example[key]);
+  const report = chosen(), now = written();
+  return Boolean(report) && Object.keys(now).every(key => now[key] === report[key]);
 };
 
 function fill(report) {
@@ -73,13 +84,66 @@ function fill(report) {
   drawForm();
 }
 
-function pick(id) {
-  const option = $("form").querySelector(`input[value="${CSS.escape(id ?? "")}"]`);
-  if (option) option.checked = true;
+// Puts the report of a run into the form and opens the list that it came from.
+function pick(id, report) {
+  const before = issue;
+  issue = known.issues.find(i => id?.startsWith(i.id)) ?? null;
+  letter = id?.slice(issue?.id.length) ?? "";
+  fill(report);
+  const fits = unchanged() ? list !== "own" && listed(issue)
+    : list === "own" || (issue && issue === before && listed(issue));
+  if (!fits) list = unchanged() ? issue.set : "own";
+  if (issue && match(issue, words()) === undefined) $("search").value = "";  // it would hide the case
+  drawList();
+  const row = $("issues").querySelector(":checked")?.parentElement;
+  if (row) $("issues").scrollTop = row.offsetTop - $("issues").clientHeight / 2;  // the page itself stays
+}
+
+// Shows a case and its answer.
+function choose(id, wording) {
+  issue = known.issues.find(i => i.id === id);
+  letter = wording;
+  fill(chosen());
+  drawWordings();
+  go();
+}
+
+const words = () => list === "examples" ? [] : $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+
+// The first wording of an issue that has all the words, or undefined.
+function match({ id, title, service, texts }, wanted) {
+  return Object.keys(texts).find(key => {
+    const all = `${id}${key} ${title} ${service ?? ""} ${texts[key]}`.toLowerCase();
+    return wanted.every(word => all.includes(word));
+  });
+}
+
+function drawList() {
+  for (const option of $("lists").querySelectorAll("input")) option.checked = option.value === list;
+  $("list-about").textContent = LISTS[list];
+  $("pick").hidden = list === "own";
+  $("own").hidden = list !== "own";
+  $("search").hidden = list === "examples";
+  const wanted = words(), same = unchanged();
+  const all = known.issues.filter(listed), found = all.filter(i => match(i, wanted) !== undefined);
+  if (list === "examples") found.sort((a, b) => known.examples.indexOf(a.id) - known.examples.indexOf(b.id));
+  $("issues").replaceChildren(...found.map(i => el("label", { className: "example" },
+    el("input", { type: "radio", name: "issue", value: i.id, checked: same && i === issue,
+                  onchange: () => choose(i.id, match(i, wanted)) }),
+    el("span", {}, i.title), el("code", {}, i.id))));
+  $("found").textContent = !wanted.length ? "" : found.length ? `${found.length} of ${all.length} issues`
+    : "No report has these words. Try one word, such as login.";
+  drawWordings();
+}
+
+function drawWordings() {
+  $("wordings").hidden = !unchanged() || !listed(issue);
+  $("wording").value = letter;
+  $("moment").value = issue?.id ?? "";
 }
 
 function drawForm() {
-  const example = chosen(), same = unchanged();
+  const same = unchanged();
   const busy = sending || shown?.state === "running";
   for (const [id, name, working] of [["saved", "Replay saved answers", "Replaying\u2026"],
                                      ["live", "Ask the AI now", known.keys ? "Asking the AI\u2026" : "Working\u2026"]]) {
@@ -88,19 +152,21 @@ function drawForm() {
     $(id).textContent = pressed ? working : name;
     $(id).classList.toggle("working", pressed);
   }
+  // A changed report is no longer the case that was chosen. Choosing the case again restores it.
+  for (const row of $("issues").querySelectorAll("input")) row.checked = same && row.value === issue.id;
   // A report without saved answers has only one button, because the other one could do nothing.
   $("saved").hidden = !same && !(busy && asked === "saved");
   $("live").classList.toggle("main", $("saved").hidden);
   $("hint").textContent = [
     same ? "\u201cReplay\u201d shows the answer the AI gave in the last evaluation, at once and for free. "
         + "\u201cAsk the AI now\u201d sends the same report to the AI again."
-      : example ? "The report was changed, so it has no saved answers to replay."
+      : issue && list !== "own" ? "The report was changed, so it has no saved answers to replay."
       : "Your own report has no saved answers to replay. Write what happened and press \u201cAsk the AI now\u201d.",
     !known.keys && "No AI key is set here, so a live report is answered by the rules alone and a person decides.",
   ].filter(Boolean).join(" ");
-  const count = example?.system.length ?? 0;
+  const count = issue?.system.length ?? 0;
   $("records").textContent = count ? `${count} ${count === 1 ? "record" : "records"}` : "a quiet day";
-  draw("system", example?.system ?? [], records => records.length ? records.map(record)
+  draw("system", issue?.system ?? [], records => records.length ? records.map(record)
     : el("p", { className: "soft" }, "A quiet day: every service is healthy, no releases, no open incidents."));
 }
 
@@ -121,7 +187,7 @@ async function start(answers) {
   reveal();
   const late = setTimeout(() => mine === turn && drawProgress([], true), 5000);
   try {
-    const { id } = await call("/api/runs", { example: chosen()?.id ?? null, answers, ...written() });
+    const { id } = await call("/api/runs", { example: issue && issue.id + letter, answers, ...written() });
     if (mine !== turn) return;
     if (!$("triage").hidden) return go(id, answers);
     sending = false;  // another tab is open: go on behind it
@@ -158,8 +224,7 @@ async function watch(id) {
       say("");
       const opens = first && run.report;
       if (opens) {
-        pick(run.example);
-        fill(run.report);
+        pick(run.example, run.report);
         first = false;
       }
       // A quick run is over before anyone sees it, so a run started here shows its steps one by one.
@@ -249,7 +314,7 @@ function progress({ steps, slow, answers }) {
 const drawEmpty = () => draw("verdict", "nothing yet", () => el("div", { className: "tag empty" },
   el("div", { className: "plate" }, "P?"),
   el("div", { className: "body" }, el("h2", {}, "No answer yet"),
-    el("p", {}, "Choose an example and its answer appears here. For a report of your own, write what "
+    el("p", {}, "Choose a report and its answer appears here. For a report of your own, write what "
       + "happened and press \u201cAsk the AI now\u201d."))));
 
 function show(run) {
@@ -435,8 +500,7 @@ function openStep({ n, what, action, impact }, { total }, { ran, cards }) {
 function triageAgain() {
   const { report, result, example } = shown;
   const { id, steps } = result.guide.open, last = steps.at(-1);
-  pick(example);
-  fill({ ...report, text: `${report.text}\n\nUpdate after step ${last.n} of ${id}: ${last.report.note}` });
+  pick(example, { ...report, text: `${report.text}\n\nUpdate after step ${last.n} of ${id}: ${last.report.note}` });
   start("live");
 }
 
@@ -679,6 +743,15 @@ function open(answers = null) {
   return unchanged() ? start("saved") : drawEmpty();
 }
 
+// Starts a report of one's own, on the day of an issue or on a quiet one.
+function own({ example = null, ...report }) {
+  issue = known.issues.find(i => i.id === example) ?? null;
+  letter = "";
+  fill(report);
+  drawWordings();
+  go();
+}
+
 async function begin() {
   window.onhashchange = showTab;
   showTab();  // the diagram needs nothing from the server
@@ -687,14 +760,27 @@ async function begin() {
   } catch (error) {
     return say(error.message);
   }
-  const option = (value, title) => el("label", { className: "example" },
-    el("input", { type: "radio", name: "example", value }), title);
-  $("examples").append(...known.examples.map(e => option(e.id, e.title)),
-                       option("", "My own report, on a quiet day"));
   $("service").append(...known.services.map(s => el("option", { value: s.name, title: s.does }, s.name)));
-  $("examples").onchange = () => {
-    fill(chosen() ?? { text: "", source: "user", service: null });
-    go();
+  $("wording").append(...Object.entries(known.names.wordings).map(([value, name]) => el("option", { value }, name)));
+  $("moment").append(el("optgroup", { label: "The day of this issue" },
+    known.issues.map(i => el("option", { value: i.id }, i.title))));
+  $("samples").append("Start from a sample: ", ...known.samples.flatMap((sample, i) => [i > 0 && ", ",
+    el("button", { type: "button", className: "link", onclick: () => own(sample) }, sample.title)]).filter(Boolean));
+  drawList();
+  $("lists").onchange = event => {
+    list = event.target.value;
+    $("search").value = "";
+    drawList();
+    // A report that somebody has written stays when they look at the lists.
+    if (list === "own" && (unchanged() || !written().text)) own({ text: "", source: "user", service: null });
+    else drawForm();
+  };
+  $("search").oninput = drawList;
+  $("wording").onchange = event => choose(issue.id, event.target.value);
+  $("moment").onchange = event => {
+    issue = known.issues.find(i => i.id === event.target.value) ?? null;
+    letter = "";
+    drawForm();
   };
   $("form").oninput = drawForm;
   $("form").onsubmit = event => event.preventDefault();
