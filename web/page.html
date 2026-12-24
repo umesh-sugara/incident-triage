@@ -45,8 +45,10 @@
         <button type="button" id="live">Ask the AI now</button>
       </div>
       <p id="hint" class="soft"></p>
-      <h3>System data used for this report</h3>
-      <div id="system"></div>
+      <details>
+        <summary>System data used for this report <span id="records" class="soft"></span></summary>
+        <div id="system"></div>
+      </details>
     </form>
     <div id="run">
       <p id="problem" role="alert" hidden></p>

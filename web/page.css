@@ -62,7 +62,10 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #form > .buttons { position: sticky; bottom: 0; z-index: 1; margin: 0 -4px; padding: 10px 4px;
                    background: var(--paper); }
-#hint { margin: 0 0 22px; min-height: 3em; }
+#hint { margin: 0 0 16px; min-height: 3em; }
+#form details:has(#system) { border-block: 1px solid var(--line); }
+#form summary:has(#records) { padding: 10px 0; font-size: 16px; }
+#records { margin-left: 6px; font-weight: 400; }
 
 /* The tag */
 .tag { --colour: var(--p4); display: grid; grid-template-columns: 168px minmax(0, 1fr);

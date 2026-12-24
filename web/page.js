@@ -81,11 +81,14 @@ function drawForm() {
   $("saved").disabled = busy || !same;
   $("live").disabled = busy || !written().text;
   $("hint").textContent = [
-    same ? "Saved answers come from the last evaluation. They cost nothing and need no key."
+    same ? "\u201cReplay\u201d shows the answer the AI gave in the last evaluation, at once and for free. "
+        + "\u201cAsk the AI now\u201d sends the same report to the AI again."
       : example ? "The report was changed, so its saved answers no longer fit. Only the AI can answer."
       : "Your own report is always answered live.",
     !known.keys && "No AI key is set here, so a live report is answered by the rules alone and a person decides.",
   ].filter(Boolean).join(" ");
+  const count = example?.system.length ?? 0;
+  $("records").textContent = count ? `${count} ${count === 1 ? "record" : "records"}` : "a quiet day";
   draw("system", example?.system ?? [], records => records.length ? records.map(record)
     : el("p", { className: "soft" }, "A quiet day: every service is healthy, no releases, no open incidents."));
 }
