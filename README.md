@@ -4,6 +4,7 @@ Helps an on-call engineer decide what to do with a noisy incident report. It loo
 
 Everything in it is fictional: the company (a matchmaking app), its services, runbooks, past incidents and reports. All tools are mocks.
 
+- **Live demo:** https://incident-triage-xw82.onrender.com (the first visit may take about a minute). Pick an example and press "Replay saved answers". No AI key is set there, so a report you write yourself is answered by the rules alone, and a person has to decide more often.
 - **One-page design note:** [docs/design-note.md](docs/design-note.md)
 - **Evaluation pack:** [50 scenarios in 500 wordings](evals/build), [how the expected answers are decided](evals/LABELS.md), [results of every version](evals/HISTORY.md)
 - **Architecture and rules that must always hold:** [ARCHITECTURE.md](ARCHITECTURE.md)
