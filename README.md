@@ -136,7 +136,7 @@ uv run python -m evals.run --quick         # one text per scenario, for a first 
 uv run python -m evals.run                 # all 400 cases, about half a minute
 uv run python -m evals.run --show S-030    # one case with every reason
 uv run python -m evals.run --like V0       # with the settings of an earlier version (V0, V1, V4.2, V5.1)
-uv run pytest                              # the 775 tests, about four minutes
+uv run pytest                              # the 780 tests, about four minutes
 ```
 
 The numbers to beat are those of V4.2 above. If a prompt, a model or the test data changes, only the new questions go to the AI, and that needs the keys. `--save` adds a version to the history; `--help` explains it.

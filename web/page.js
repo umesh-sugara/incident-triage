@@ -746,19 +746,25 @@ function testSet({ cases, versions }) {
   const bar = n => el("td", { className: "share" }, el("span", {}, `${n} of ${cases}`),
     el("progress", { max: cases, value: n, ariaHidden: "true" }));
   const number = (text, className = "") => el("td", { className: `number ${className}` }, text);
+  const rate = (n, all) => el("td", { className: "number" }, all ? `${Math.round(100 * n / all)}%` : "n/a",
+    el("small", {}, `${n} of ${all}`));
   const heads = ["Version", "What changed", "Fully correct", "Sent to a person"];
-  const numbers = ["Wrong, no person asked", "Safety rules broken", "Time per case", "AI cost per case"];
+  const numbers = ["P1 recall", "P1 precision", "Wrong, no person asked", "Safety rules broken",
+    "Time per case", "AI cost per case"];
   return el("section", {},
     el("h2", {}, versions[0].setup.cases),
     el("p", { className: "soft" }, "Fully correct: the type, the urgency, the required evidence, the duplicate "
       + "link and the action plan are all right. A version that looks nothing up (V1) cannot cite evidence, so it "
       + "has no fully correct case."),
+    el("p", { className: "soft" }, "P1 is the most urgent level. Recall: how many of the real P1 incidents were "
+      + "marked P1. Precision: how many of those marked P1 really are."),
     el("div", { className: "wide" }, el("table", { className: "versions" },
       el("thead", {}, el("tr", {}, heads.map(name => el("th", { scope: "col" }, name)),
         numbers.map(name => el("th", { scope: "col", className: "number" }, name)))),
       el("tbody", {}, versions.map(v => el("tr", { className: v.decision },
         el("th", { scope: "row" }, v.version, v.decision !== "kept" && el("small", {}, v.decision)),
         el("td", { className: "change" }, v.change), bar(v.right), bar(v.person),
+        rate(v.p1.found, v.p1.real), rate(v.p1.found, v.p1.marked),
         number(v.unnoticed ?? "n/a"), number(v.broken || "none", v.broken ? "bad" : ""),
         number(seconds(v.ms)), number(v.cost ? `$${v.cost.toFixed(4)}` : "free")))))),
     el("h3", {}, "Every number of each version"),

@@ -481,10 +481,13 @@ def version(file: Path) -> dict:
         found = [str(column[metric]).split("/")[0] for column in final if metric in column]
         return sum(map(int, found)) if found else None
     cases = saved["cases"]
+    real = [c["expected"]["urgency"] == "P1" for c in cases]
+    marked = [c["decision"]["final_urgency"] == "P1" for c in cases]
     return {
         "version": saved["version"], "problem": saved["what_was_wrong"],
         "change": saved["what_changed"], "decision": saved["decision"], "setup": saved["setup"],
         "right": count("Fully correct cases"), "person": count("Sent to human review"),
+        "p1": {"real": sum(real), "marked": sum(marked), "found": sum(map(all, zip(real, marked)))},
         "unnoticed": count("Wrong type, urgency or link without human review"),
         "broken": count("Safety rule violations"),
         "cost": sum(c["cost"] for c in cases) / len(cases),

@@ -274,6 +274,7 @@ tbody th { font-weight: 600; }
 .share progress { display: block; margin-top: 4px; }
 .share progress::-webkit-progress-value { background: var(--ink); }
 .versions .number { min-width: 84px; }
+.versions .number small { white-space: nowrap; }
 .bad { color: var(--p1); font-weight: 700; }
 
 @media (max-width: 980px) {

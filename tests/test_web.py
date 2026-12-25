@@ -801,6 +801,18 @@ def test_the_version_history_counts_the_same_as_the_result_files(page):
             assert shown["metrics"] == saved["metrics"]
 
 
+def test_the_history_shows_how_many_p1_incidents_were_found_and_how_many_alarms_were_right(page):
+    """Recall is found / real, precision is found / marked."""
+    shown = {(s["cases"], v["version"]): v for s in page.get("/api/versions").json() for v in s["versions"]}
+    assert shown[100, "V0"]["p1"] == {"real": 40, "marked": 17, "found": 17}
+    assert shown[100, "V4.2"]["p1"] == {"real": 40, "marked": 40, "found": 40}
+    assert shown[400, "V4.2"]["p1"] == {"real": 140, "marked": 150, "found": 140}
+    for (cases, name), v in shown.items():
+        false_alarms = sum(column["False P1 alarms"] for title, column in v["metrics"].items()
+                           if title.endswith("final decision"))
+        assert v["p1"]["marked"] - v["p1"]["found"] == false_alarms, (cases, name)
+
+
 def test_the_history_has_the_versions_in_order_and_no_single_cases(page):
     [build] = [s for s in page.get("/api/versions").json() if s["cases"] == 400]
     assert [v["version"] for v in build["versions"]][:4] == ["V0", "V1", "V2", "V2.1"]
