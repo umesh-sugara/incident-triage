@@ -23,7 +23,9 @@
 
 The 10 final cases that are not fully correct have a wrong type; all went to a person as P1. The price of this caution: half of the final cases need a person (38 of the 52 are real P1 incidents). A case takes 14 to 25 seconds on average.
 
-**Built, measured, not used.** Vector search was no better than keyword search. A second agent as reviewer cut the checks by a person from 100 to 64 of 400, but in 26 of the 36 cases it released a safety problem was possible. With that closed it saved only 10.
+**Search.** The agent sees a list of all runbooks and past incidents and opens the ones it chooses (vectorless). With the same models and cases, this got 369 of the 400 build cases fully correct, against 359 with keyword search and 348 with vector search.
+
+**Built, measured, not used.** Keyword and vector search, as above. A second agent as reviewer cut the checks by a person from 100 to 64 of 400, but in 26 of the 36 cases it released a safety problem was possible. With that closed it saved only 10.
 
 **Weak AI output that was found and corrected**
 
