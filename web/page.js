@@ -673,7 +673,7 @@ function drawLog(run) {
 const steps = [...document.querySelectorAll("#map .node")];
 let told = -1;  // the step that is explained, -1 for none
 
-function tell(n) {
+function tell(n, stay = false) {
   told = n;
   steps.forEach((step, i) => {
     step.ariaExpanded = String(i === n);
@@ -681,7 +681,9 @@ function tell(n) {
   });
   $("about").hidden = n < 0;
   if (n < 0) return;
-  if (matchMedia("(max-width: 980px)").matches) return steps[n].scrollIntoView({ block: "start", inline: "center" });
+  if (matchMedia("(max-width: 980px)").matches) {
+    return stay || steps[n].scrollIntoView({ block: "start", inline: "center" });
+  }
   // Next to the step: on the right if there is room, otherwise on the left.
   const map = $("map").getBoundingClientRect(), step = steps[n].getBoundingClientRect(), about = $("about");
   const right = step.right - map.left + 14, fits = right + about.offsetWidth <= map.width;
@@ -706,6 +708,13 @@ steps.forEach((step, i) => {
     step.onclick();
   };
 });
+const paths = [...document.querySelectorAll("#paths button")];
+paths.forEach(path => path.onclick = () => {
+  $("how").dataset.path = path.value;
+  paths.forEach(other => other.ariaPressed = String(other === path));
+  tell(Math.max(told, 0), told >= 0);
+});
+$("about").addEventListener("toggle", () => tell(told, true), true);  // it is taller now, or less tall
 $("about-back").onclick = () => walk(-1);
 $("about-next").onclick = () => walk(1);
 $("about-close").onclick = closeStep;

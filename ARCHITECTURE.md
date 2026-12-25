@@ -98,8 +98,8 @@ src/triage/
   trace.py       writes the log
   pipeline.py    runs one incident from start to end; used by web and evals
 web/             one page, three tabs: Triage (report, reasoning, evidence, approval
-                 card, steps, log), How it works (the flow as a diagram, one short
-                 panel per step) and Version history (step 6)
+                 card, steps, log), How it works (three real reports followed through
+                 the diagram, one panel per step) and Version history (step 6)
   server.py      starts a run and shows what its log holds; replays saved answers for the test cases.
                  Answers this computer only, or its public address when Render runs it
   page.html, page.css, page.js

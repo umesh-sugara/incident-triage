@@ -58,7 +58,7 @@ Open the [live demo](https://incident-triage-xw82.onrender.com). No sign-in or k
 5. **Code compares the two.** If they disagree, or the probability is below 0.9, a person confirms or corrects the answer first.
 6. **A person approves** each exact action. If anything about the action changes, the approval no longer counts. A setting can let a low-impact action run by itself; a high-impact action needs a person whatever the settings say.
 
-If every AI model fails, the rules still run and a person decides. The page's "How it works" tab shows the flow as a diagram to click through.
+If every AI model fails, the rules still run and a person decides. The page's "How it works" tab follows three real reports through this diagram, step by step.
 
 ## Results
 

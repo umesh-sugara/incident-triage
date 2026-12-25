@@ -4,6 +4,7 @@ an action that the person did not see and approve."""
 import json
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import get_args
 
@@ -664,6 +665,16 @@ def test_no_function_of_the_page_replaces_another_one():
     assert names and len(names) == len(set(names))
 
 
+def test_every_step_first_says_what_it_is_and_why_it_matters(page):
+    about = re.findall(r'<article id="about-(\w+)" hidden>(.*?)</article>', page.get("/").text, re.S)
+    assert len(about) == 14
+    for step, text in about:
+        gist = re.match(r'\s*<h2>.*?</h2>\s*<dl class="gist">\s*<dt>What it is</dt><dd>(.*?)</dd>'
+                        r'\s*<dt>Why it matters</dt><dd>(.*?)</dd>\s*</dl>', text, re.S)
+        assert gist, step
+        assert all(5 <= len(part.split()) <= 26 for part in gist.groups()), step
+
+
 def test_the_diagram_says_what_the_settings_and_the_results_say(page):
     """Its texts are written by hand, so this fails when one of them is out of date."""
     html = page.get("/").text
@@ -686,8 +697,88 @@ def test_the_diagram_says_what_the_settings_and_the_results_say(page):
 
     [final] = [s for s in page.get("/api/versions").json() if s["cases"] == 100]
     [now] = [v for v in final["versions"] if v["version"] == "V4.2"]
+    [rules] = [v for v in final["versions"] if v["version"] == "V0"]
+    assert (f"Rules alone got {rules['right']} of the final 100 cases right, with the AI it is "
+            f"{now['right']}") in " ".join(about["agent"].split())
     assert f"{now['person']} of the final 100 cases" in about["settle"]
     assert f"{now['ms'] / 1000:.0f} s and ${now['cost']:.3f} for a whole report" in about["agent"]
+
+
+@pytest.mark.parametrize(("path", "id"), [("normal", "S-001"), ("unsafe", "S-030"), ("unclear", "S-043")])
+def test_the_walkthrough_says_what_really_happened_to_the_report(page, tmp_path, path, id):
+    """Its lines are written by hand too. Every value in them must be the one in the log of the run."""
+    html = " ".join(page.get("/").text.split())
+    issues = {i["id"]: i["title"] for i in page.get("/api/start").json()["issues"]}
+    assert re.search(rf'<button [^>]*value="{path}"[^>]*>[^<]*<b>{issues[id]}</b>', html)
+    said = {step: line for step, text in re.findall(r'<article id="about-(\w+)" hidden>(.*?)</article>', html)
+            for line in re.findall(rf'<p class="{path}">(.*?)</p>', text)}
+    assert list(said) == re.findall(r'data-about="(\w+)"', html)
+
+    run = start(page, id)
+    events = {e["step"]: e for e in log(tmp_path, run)}
+    result, decision = run["result"], run["result"]["decision"]
+    names = {"security_privacy": "security or privacy", "regression": "regression",
+             "needs_info": "needs more information"}
+    outcome, urgency = names[decision["final_type"]], decision["final_urgency"]
+    numbers = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+
+    assert run["report"]["text"] in said["report"]
+    moment = events["lookups"]["output"]["moment"]
+    broken = [s for s in moment["health"] if s["status"] != "ok"]
+    assert ("Every service is healthy" in said["facts"]) == (not broken)
+    for service in broken:
+        assert f"{service['error_rate_pct']:.0f}%" in said["facts"] and service["since"][11:16] in said["facts"]
+        release = max(d["at"] for d in moment["deployments"]
+                      if d["service"] == service["service"] and d["at"] <= service["since"])
+        assert f"went out at {release[11:16]}" in said["facts"]
+        minutes = (datetime.fromisoformat(service["since"]) - datetime.fromisoformat(release)).seconds // 60
+        assert f"{numbers[minutes]} minutes after the new version" in said["agent"]
+    assert ("one open incident" in said["facts"]) == (len(moment["open_incidents"]) == 1)
+    assert broken or moment["open_incidents"] or "no incident is open" in said["facts"]
+    assert ("At least P1" in said["safety"]) == (decision["min_urgency"] == "P1")
+    assert ("No danger sign" in said["safety"]) == (not decision["safety_flags"])
+    assert all(re.search("'(.+?)'", s["reason"])[1] in said["safety"] for s in events["safety"]["output"])
+    for step in ("agent", "second", "points"):
+        assert outcome in said[step].lower() and urgency in said[step], step
+    backup = events["points"]["output"]["answer"]
+    assert (backup["type"], backup["urgency"]) == (decision["final_type"], urgency)
+
+    calls = events["ai_lookup"]["output"]["reply"]["message"]["tool_calls"]
+    opened = {i for call in calls for i in json.loads(call["function"]["arguments"])["ids"]}
+    assert set(re.findall(r"(?:RB|INC)-\d+", said["documents"])) == opened
+    assert [e["step"] for e in log(tmp_path, run)].count("ai_answer") == 1 and "first time" in said["check"]
+    assert set(re.findall(r"(?:RB|INC|DEP)-\d+", said["check"])) == {
+        i for i in decision["evidence_ids"] if not i.startswith("HEALTH")}
+
+    judged = events["decision_model"]["output"]["reply"]["message"]["answers"]
+    known = {f"{p:.2f}" for a in judged.values() for p in [a.get("noul"), *a.get("probabilities", {}).values()]
+             if p is not None}
+    assert f"{decision['score']:.2f}" in said["second"] and f"{decision['score']:.2f}" in said["sure"]
+    assert set(re.findall(r"0\.\d\d", said["second"] + said["sure"])) <= known
+    straight = decision["route"] == "approval"
+    needed = SETTINGS.decision_model.minimum_probability
+    assert said["sure"].startswith("<b>Yes.</b>" if straight else "<b>No.</b>") and "Both agree" in said["sure"]
+    assert (f"is above {needed}." if straight else f"Above {1 - needed:.1g}, a person") in said["sure"]
+    assert said["settle"].startswith("<b>Skipped.</b>") == straight
+
+    actions = [card["action"] for card in result["cards"]]
+    words = {"message_team": "ask the reporter" if path == "unclear" else "tell the identity team",
+             "rollback": "roll back", "turn_off_feature": "turn off", "page_owner": "page the owner",
+             "create_ticket": "create a ticket"}
+    count, listed, impact = re.fullmatch(r"(\w+) actions wait: (.*?)\. (.*)\.", said["approve"]).groups()
+    assert count.lower() == numbers[len(actions)] and len(listed.split(", ")) == len(actions)
+    assert all(part.startswith(words[a["name"]]) for part, a in zip(listed.split(", "), actions))
+    twice = {"rollback": "The rollback asks twice", "turn_off_feature": "Turning off asks twice"}
+    assert [impact] == ([twice[a["name"]] for a in actions if a["impact"] == "high"] or ["Both are low impact"])
+    assert "create_ticket" in [a["name"] for a in actions] and "ticket" in said["tool"]
+    if not straight:
+        settle(page, run, decision["final_type"], urgency)
+    guide = follow(page, run, result["guide"]["left"][0]["id"]).json()["result"]["guide"]["open"]
+    assert f"{guide['id']} has {numbers[guide['total']]} steps" in said["steps"]
+    assert guide["steps"][0]["what"].split(".")[0].lower() in said["steps"].lower()
+    assert f"{numbers[len(run['steps'])].capitalize()} entries" in said["trace"]
+    seconds, cost = (sum(s[key] or 0 for s in run["steps"]) for key in ("ms", "cost"))
+    assert f"{seconds / 1000:.0f} s" in said["trace"] and f"${cost:.3f}" in said["trace"]
 
 
 # Version history

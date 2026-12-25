@@ -199,6 +199,8 @@ pre { max-height: 420px; margin: 0 0 12px; padding: 14px; overflow: auto; backgr
 #how { --by-code: #fff; --by-ai: #dbe6fb; --by-person: #fdf0bd; --blue: #2563eb; --pink: #db2777; --green: #16a34a;
        --amber: #d97706; --cyan: #0891b2; gap: 12px; }
 #how > p { margin: 0; }
+#paths button { font-weight: 400; }
+#paths [aria-pressed=true] { background: var(--ink); color: var(--sheet); }
 #map { position: relative; }
 #map .wide { background: var(--sheet); border: 1px solid var(--line); }
 #map svg { display: block; width: 100%; min-width: 900px; }
@@ -216,6 +218,10 @@ marker path { fill: var(--colour); }
 .node.ai > :first-child { fill: var(--by-ai); stroke: #1d4ed8; }
 .node.person > :first-child { fill: var(--by-person); }
 .node:hover > :first-child, .node[aria-expanded=true] > :first-child { stroke-width: 3; }
+/* the steps that the chosen report did not need */
+.node[data-about=points], #how:not([data-path=unclear]) .node[data-about=settle] { --ink: var(--soft); }
+.node[data-about=points] > :first-child,
+#how:not([data-path=unclear]) .node[data-about=settle] > :first-child { opacity: .35; }
 .node text { font: 600 14px var(--head); fill: var(--ink); text-anchor: middle; }
 .node .small { font: 400 11.5px var(--body); fill: var(--soft); }
 .node circle { fill: var(--ink); }
@@ -232,6 +238,14 @@ h2 .who { margin-left: 4px; padding: 2px 8px; border: 1px solid; font: 600 12px 
                           border-top: 7px solid var(--blue); translate: -50%; }
 #about dl { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 10px; margin: 0 0 14px;
             font-size: 13.5px; line-height: 1.4; }
+#about .gist { display: block; margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.gist dd + dt { margin-top: 8px; }
+.here { margin: 0 0 14px; padding: 10px 12px; background: #fff; border-left: 5px solid var(--yellow); font-size: 15px; }
+.here p { display: none; margin: 0; }
+[data-path=normal] .here .normal, [data-path=unsafe] .here .unsafe, [data-path=unclear] .here .unclear { display: block; }
+#about details { margin: 0 0 14px; }
+#about summary { cursor: pointer; font-weight: 600; }
+#about .inside { margin-top: 10px; }
 #about dt { font-weight: 600; }
 #about dd { margin: 0; }
 .models code { display: block; font: 12.5px/1.5 var(--code); }
