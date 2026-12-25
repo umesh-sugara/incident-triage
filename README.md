@@ -49,19 +49,7 @@ Open the [live demo](https://incident-triage-xw82.onrender.com). No sign-in or k
 
 ## How it decides
 
-```mermaid
-flowchart LR
-    R([Incident report]) --> S["Safety rules<br/>(code)"]
-    S --> A["Agent<br/>(AI, read-only lookups)"]
-    A --> C["Checks<br/>(code)"]
-    C --> D["Decision model<br/>(AI, probabilities)"]
-    D --> Q{"Sure, and<br/>both agree?"}
-    Q -- yes --> P["A person approves<br/>each exact action"]
-    Q -- no --> H["A person confirms or<br/>corrects the answer"]
-    H --> P
-    P --> T["Mock tool<br/>runs once"]
-    T --> L[("Log")]
-```
+![Flow: report, safety rules, agent, checks, decision model, then a person approves each exact action. If the two AI opinions disagree or are unsure, a person confirms or corrects the answer first.](docs/diagrams/flow.svg)
 
 1. **Safety rules** read the report for signs of a security or privacy problem, data loss or a wide outage and set the lowest allowed urgency.
 2. **The agent** gets the report and the system data of that moment, opens the runbooks and past incidents it needs, and submits one structured answer.
