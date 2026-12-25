@@ -325,6 +325,7 @@ function show(run) {
   if (state === "running" && !result) drawProgress(run.steps);
   else draw("verdict", {
     state, error, started, answers, report, ai: Boolean(result?.ai),
+    refused: run.steps.some(({ step }) => step === "ai_answer") && !result?.ai,
     ended: run.steps.find(({ step }) => step === "decision")?.time, decision: result?.decision,
     reviewed: Boolean(result?.review), person: result?.person, evidence: result?.evidence,
     cards: result?.cards, stopped: Boolean(result?.guide?.stopped),
@@ -421,9 +422,11 @@ function meaning({ type }, { final_type, duplicate_of, safety_flags, min_urgency
   ].filter(Boolean).join(" ");
 }
 
-function yourTurn({ state: run, decision, reviewed, ai, person, cards, stopped }, open) {
+function yourTurn({ state: run, decision, reviewed, ai, refused, person, cards, stopped }, open) {
   if (stopped) return "Something new came up in the step-by-step guide, so this answer is out of date. Triage the report again.";
-  if (open) return `${ai ? "The assistant is not certain" : "No AI answered this report, only the fixed rules"}, so you decide. `
+  if (open) return `${ai ? "The assistant is not certain"
+      : refused ? "The AI\u2019s answer did not pass the checks and the fixed rules stood in"
+      : "No AI answered this report, only the fixed rules"}, so you decide. `
     + "First confirm or correct the answer, then approve or reject each action.";
   const same = person && person.type === decision.final_type && person.urgency === decision.final_urgency;
   const before = person ? `${same ? "Confirmed" : "Corrected"} by ${person.by}, ${day(person.at)}.`
