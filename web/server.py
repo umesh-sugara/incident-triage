@@ -435,7 +435,7 @@ def _in_words(e: TraceEvent) -> tuple[str, str]:
             goes_to = "actions wait for approval" if out["route"] == "approval" else "a person decides"
             return "Decision", f"{TYPE_NAMES[out['final_type']]}, {out['final_urgency']}: {goes_to}"
         case "person_answer":
-            return "Person settles", f"{TYPE_NAMES[out['type']]}, {out['urgency']}, by {out['by']}"
+            return "Person decides", f"{TYPE_NAMES[out['type']]}, {out['urgency']}, by {out['by']}"
         case "approval":
             said = "Freed by the settings" if not out else (
                 f"{'Approved' if out['approved'] else 'Rejected'} by {out['by']}")

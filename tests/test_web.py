@@ -15,7 +15,7 @@ from evals.run import SavedAnswers
 from evals.scenarios import load_cases
 from triage.agent import AT_ONCE
 from triage.llm import Reply, Unavailable
-from triage.models import ACTION_NAMES, HIGH_IMPACT, IncidentType
+from triage.models import ACTION_NAMES, HIGH_IMPACT, IncidentType, Urgency
 from triage.settings import load_settings
 from triage.trace import Trace
 from web import server
@@ -644,6 +644,15 @@ def test_the_progress_of_a_run_knows_every_step_up_to_the_decision(page):
         assert begun == "run" and set(steps[:steps.index("decision") + 1]) <= known
     assert "ai_answer" in [s["step"] for s in runs[0]["steps"]]
     assert "ai_unavailable" in [s["step"] for s in runs[-1]["steps"]]
+
+
+def test_the_result_says_in_plain_words_what_every_type_and_action_means():
+    """A new type or action without a sentence would be shown as "undefined"."""
+    script = (Path(server.__file__).parent / "page.js").read_text(encoding="utf-8")
+    for name, wanted in {"MEANINGS": get_args(IncidentType), "EFFECTS": ACTION_NAMES,
+                         "LEVELS": get_args(Urgency)}.items():
+        texts = re.search(rf"^const {name} = \{{(.*?)\}};", script, re.S | re.M)[1]
+        assert set(re.findall(r'(\w+): "\w[^"]+"', texts)) == set(wanted)
 
 
 # How it works

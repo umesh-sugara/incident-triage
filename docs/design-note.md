@@ -7,9 +7,9 @@
 | Read a messy report, pick documents, explain, plan | AI agent | Wording varies too much for rules |
 | Say how probable each answer is | Decision model, which does not see the agent's answer | "I am sure" from a language model is not a measurement |
 | Lowest urgency, checks, permissions, log | Code | Must be the same every time |
-| Settle unsure answers, approve actions | Person | Mistakes are costly |
+| Confirm or correct unsure answers, approve actions | Person | Mistakes are costly |
 
-**Flow.** Safety rules → agent with read-only lookups → checks (every cited document must have been opened) → decision model → code decides: ready for approval, or a person settles it first → approval of one exact action → mock tool → log.
+**Flow.** Safety rules → agent with read-only lookups → checks (every cited document must have been opened) → decision model → code decides: ready for approval, or a person confirms or corrects it first → approval of one exact action → mock tool → log.
 
 **Safety.** Rules, agent and decision model can each raise the alarm, and none can lower it. No tool closes or downgrades an incident. By default a person approves every action; a high-impact action needs a person whatever the settings say. An approval counts once, and only for the unchanged action. Text in a report is data, never an instruction. If every model fails, the rules still run and a person decides.
 

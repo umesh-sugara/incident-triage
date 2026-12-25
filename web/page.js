@@ -325,12 +325,12 @@ function show(run) {
   if (state === "running" && !result) drawProgress(run.steps);
   else draw("verdict", {
     state, error, started, answers, report, ai: Boolean(result?.ai),
-    ended: run.steps.find(({ step }) => step === "decision")?.time, decision: result?.decision, reviewed: Boolean(result?.review), person: result?.person,
-    actions: result?.cards.length,
-    waits: result?.cards.some(card => card.state === "waiting"), stopped: Boolean(result?.guide?.stopped),
+    ended: run.steps.find(({ step }) => step === "decision")?.time, decision: result?.decision,
+    reviewed: Boolean(result?.review), person: result?.person, evidence: result?.evidence,
+    cards: result?.cards, stopped: Boolean(result?.guide?.stopped),
   }, verdict);
   // Read aloud by a screen reader, without the report and the reasons again.
-  const news = [...$("verdict").querySelectorAll(".tag:not(.busy) .plate, h2, .next")].map(part => part.textContent).join(". ");
+  const news = [...$("verdict").querySelectorAll(".tag:not(.busy) .plate, h2, .meaning, .next")].map(part => part.textContent).join(". ");
   if ($("status").textContent !== news) $("status").textContent = news;
   $("decide").hidden = !result;
   draw("settle", result && { decision: result.decision, person: result.person }, settling);
@@ -344,12 +344,33 @@ function show(run) {
   drawForm();
 }
 
+// What an answer means, for someone who does not know the words of on-call work.
+const LEVELS = { P1: "Critical", P2: "High", P3: "Medium", P4: "Low" };
+const MEANINGS = {
+  security_privacy: "Someone may have seen or used data or an account that is not theirs.",
+  data_loss: "Messages, photos, profiles or payments of members may be lost.",
+  wide_outage: "A main part of the app seems to be down for most members.",
+  duplicate: "This problem is already known.",
+  regression: "Something that used to work is now broken or slower.",
+  needs_info: "The report does not say enough to act on.",
+  low_severity: "A small problem. Members can still do everything.",
+};
+const EFFECTS = {
+  create_ticket: "writes the problem down, so that it is not forgotten",
+  message_team: "passes on what was found, or asks for what is missing",
+  page_owner: "alerts the team on duty at once",
+  rollback: "goes back to the version before the release",
+  restart_service: "stops the service and starts it again",
+  turn_off_feature: "switches it off until the problem is solved",
+  post_status_page: "tells all members about the problem",
+};
+
 function verdict(run) {
   const mode = run.answers === "saved" ? "Replay of saved answers" : !run.decision ? "Live run"
     : `Live run, answered by ${run.ai ? "the AI" : "the rules alone"} in ${seconds(new Date(run.ended) - new Date(run.started))}`;
   const about = [run.started && el("p", { className: "mode" }, `${mode}, ${day(run.started)}`),
                  run.report && el("blockquote", {}, run.report.text)];
-  const { decision, reviewed, person, actions, waits, stopped } = run;
+  const { decision, person, cards } = run;
   if (!decision) {
     const [title, text] = {
       failed: ["Stopped by an error", `Nothing was decided. Handle this report by hand. ${run.error}`],
@@ -360,51 +381,89 @@ function verdict(run) {
   }
   const open = decision.route === "person" && !person;
   const answer = person ?? { type: decision.final_type, urgency: decision.final_urgency };
-  const next = stopped
-    ? "Something new came up in the step-by-step guide, so this answer is out of date. Triage the report again."
-    : person ? `Settled by ${person.by}, ${day(person.at)}. The assistant had said: `
-      + `${known.names.types[decision.final_type]}, ${decision.final_urgency}.`
-    : open ? "Unsure. A person decides the type and urgency first."
-    : (reviewed ? "The reviewer came to the same answer and is sure of it. The doubts from before the review are listed below. "
-         : `The two opinions agree, confidence score ${decision.score.toFixed(2)}. `)
-      + (waits ? "The actions wait for your approval." : actions ? "Every action is answered." : "");
+  const waits = open || run.stopped || run.state === "failed" || cards.some(({ state }) => ["waiting", "unclear"].includes(state));
+  const found = run.evidence.filter(({ kind }) => kind !== "Runbook").map(fact);
+  const row = (name, inside, className = "") => [el("dt", { className }, name), el("dd", { className }, inside)];
   return el("div", { className: `tag ${answer.urgency.toLowerCase()} ${open ? "open" : ""}` },
-    el("div", { className: "plate" }, answer.urgency),
+    el("div", { className: "plate" }, answer.urgency, el("small", {}, ` ${LEVELS[answer.urgency]}`)),
     el("div", { className: "body" },
       el("h2", {}, known.names.types[answer.type]),
-      el("p", { className: "next" }, next),
+      el("p", { className: "meaning" }, meaning(answer, decision)),
       run.state === "failed" && el("p", { className: "next" }, `An error came after the decision: ${run.error}`),
-      decision.duplicate_of && el("p", {}, `Repeats the open incident ${decision.duplicate_of}.`),
-      decision.unknowns.length > 0 && el("p", {}, el("b", {}, "Still unknown: "),
-        decision.unknowns.map(topic => known.names.unknowns[topic]).join(", "), "."),
-      decision.why.length > 0 && el("ul", {}, decision.why.map(why => el("li", {}, why))),
+      el("dl", {},
+        row("What was found", found.length ? el("ul", {}, found.slice(0, 3).map(text => el("li", {}, text)),
+          found.length > 3 && el("li", {}, `and ${found.length - 3} more, under \u201cEvidence\u201d below`))
+          : "Nothing in the system data. The answer rests on the report itself."),
+        row("What to do", cards.length ? el("ol", {}, cards.map(({ action, state }) => el("li", { className: state },
+          el("b", {}, known.names.actions[action.name]), ` (${action.target}): ${EFFECTS[action.name]}`,
+          el("span", { className: "mark" }, { done: "done", rejected: "rejected", outdated: "out of date",
+            unclear: "check by hand" }[state] ?? (action.impact === "high" ? "high impact" : ""))))) : "No action is proposed."),
+        decision.unknowns.length > 0 && row(answer.type === "needs_info" ? "Ask for" : "Not known yet",
+          `${decision.unknowns.map(topic => known.names.unknowns[topic]).join(", ")}.`),
+        row(waits ? "Your turn" : "Finished", yourTurn(run, open), waits ? "next" : "next over")),
+      !open && decision.why.length > 0 && el("details", {}, el("summary", {}, "Reasons"), reasons(decision)),
       about));
 }
 
+const reasons = ({ why }) => el("ul", {}, why.map(reason => el("li", {}, reason)));
+
+function fact({ id, kind, title, facts }) {
+  if (kind === "Health") return facts.length ? `${title}: ${facts[0]}` : title;
+  return kind === "Release" ? `Release ${title}, ${facts[0]}` : `${kind} ${id}: ${title}`;
+}
+
+function meaning({ type }, { final_type, duplicate_of, safety_flags, min_urgency }) {
+  // The type can look harmless while the urgency is high, so the reason stands next to it.
+  const flags = safety_flags.includes(type) ? [] : safety_flags.map(flag => known.names.types[flag].toLowerCase());
+  return [MEANINGS[type],
+    duplicate_of && type === final_type && `It repeats the open incident ${duplicate_of}.`,
+    flags.length > 0 && `But there is a sign of a safety problem (${flags.join(", ")}), so it stays at ${min_urgency}.`,
+  ].filter(Boolean).join(" ");
+}
+
+function yourTurn({ state: run, decision, reviewed, ai, person, cards, stopped }, open) {
+  if (stopped) return "Something new came up in the step-by-step guide, so this answer is out of date. Triage the report again.";
+  if (open) return `${ai ? "The assistant is not certain" : "No AI answered this report, only the fixed rules"}, so you decide. `
+    + "First confirm or correct the answer, then approve or reject each action.";
+  const same = person && person.type === decision.final_type && person.urgency === decision.final_urgency;
+  const before = person ? `${same ? "Confirmed" : "Corrected"} by ${person.by}, ${day(person.at)}.`
+      + (same ? "" : ` The assistant had said: ${known.names.types[decision.final_type]}, ${decision.final_urgency}.`)
+    : reviewed ? "The reviewer came to the same answer and is sure of it."
+    : `Two separate opinions agree, confidence score ${decision.score.toFixed(2)}.`;
+  const has = state => cards.some(card => card.state === state);
+  return `${before} ${has("waiting") ? "Approve or reject each action below. An open action runs only if you approve it."
+    : run === "failed" ? "Check by hand what has run."
+    : has("unclear") ? "An action was cut off, so check by hand whether it ran."
+    : cards.length ? "Every action is answered, so nothing is left to do here." : "There is no action to approve."}`;
+}
+
 function settling({ decision, person }) {
-  if (person) return null;
+  if (person) return decision.route === "person" && el("p", { className: "next" },
+    `Step 1 is done: ${known.names.types[person.type]}, ${person.urgency}.`);
   const type = el("select", {}, Object.entries(known.names.types).map(([value, name]) =>
     el("option", { value, selected: value === decision.final_type }, name)));
-  const urgency = el("select", {}, ["P1", "P2", "P3", "P4"].map(value => {
+  const urgency = el("select", {}, Object.entries(LEVELS).map(([value, name]) => {
     const low = decision.min_urgency && value > decision.min_urgency;
     return el("option", { value, disabled: low, selected: value === decision.final_urgency },
-              low ? `${value}, below the safety minimum` : value);
+              low ? `${value}, below the safety minimum` : `${value}, ${name.toLowerCase()}`);
   }));
-  const fields = el("div", { className: "settle" },
+  const fields = text => el("div", { className: "settle" },
     el("label", {}, "Type", type), el("label", {}, "Urgency", urgency),
     el("button", { type: "button", className: "main", onclick: () => decide("answer",
-      { type: type.value, urgency: urgency.value }) }, "Settle the answer"));
+      { type: type.value, urgency: urgency.value }) }, text));
   return decision.route === "person"
-    ? el("div", { className: "first" }, el("h3", {}, "First settle the type and urgency"),
-         el("p", {}, "Filled in with the proposal. The actions open after this."), fields)
-    : el("details", {}, el("summary", {}, "Correct the type or urgency"), fields);
+    ? el("div", { className: "first" }, el("h3", {}, "Step 1: is this answer right?"),
+         el("p", {}, "These points led to it or are in doubt. If the answer is wrong, change it before you confirm."),
+         reasons(decision), fields("Confirm the answer"))
+    : el("details", {}, el("summary", {}, "Is the type or urgency wrong? Correct it"), fields("Save the correction"));
 }
 
 function drawCards() {
   const { cards, decision, person } = shown.result ?? {};
   const changed = person && (person.type !== decision.final_type || person.urgency !== decision.final_urgency);
   draw("cards", shown.result && { cards, changed, asked: [...confirming] }, () => cards.length
-    ? [changed && el("p", { className: "changed" }, "These actions were proposed before the answer was "
+    ? [el("h3", {}, `${decision.route === "person" ? "Step 2: approve" : "Approve"} or reject each action`),
+       changed && el("p", { className: "changed" }, "These actions were proposed before the answer was "
          + "corrected. Approve only what still fits."), ...cards.map(card)]
     : el("p", {}, "No action is proposed."));
 }
@@ -432,7 +491,7 @@ function card({ action, state, by, said }) {
           button("Back", () => ask(false)), button(`Yes, ${name.toLowerCase()}`, () => send(true), "danger"))
       : el("div", { className: "buttons" }, button("Approve", approve, "main"), reject()),
     locked: () => el("div", { className: "buttons" },
-      el("p", { className: "soft" }, "Opens when the type and urgency are settled."), reject()),
+      el("p", { className: "soft" }, "Opens after step 1."), reject()),
     rejected: () => el("p", {}, `Rejected by ${by}. It cannot run in this triage any more.`),
     done: () => el("p", { title: said }, `${by ? `Approved by ${by}` : "Freed by the settings"} and done (mock).`),
     outdated: () => el("p", {}, "Out of date: something new came up in the guide. Triage the report again."),

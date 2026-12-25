@@ -52,7 +52,7 @@ The three cases below are in the "Examples" list. "My own" has samples to start 
 
 **3. An uncertain case.** Choose "“app not working”".
 
-- Three words, so the assistant lists what is missing and does not guess. A wide outage is not ruled out with enough certainty, so a person must first settle the type and urgency. Until then every action is locked.
+- Three words, so the assistant lists what is missing and does not guess. A wide outage is not ruled out with enough certainty, so a person must first confirm or correct the type and urgency. Until then every action is locked.
 
 "Log of this run" shows every step: what went in, what came out, which model, how long and what it cost. The same log is a file in `runs/`.
 
@@ -63,7 +63,7 @@ The page's "How it works" tab shows this as a diagram: click a step to see what 
 1. **Code** reads the report for signs of a security or privacy problem, data loss or a wide outage and sets the lowest allowed urgency.
 2. **An AI agent** gets the report and the system data of that moment, opens the runbooks and past incidents it needs, and submits one structured answer. Code checks that every cited document exists and was opened.
 3. **A decision model**, a different kind of AI, gives a probability for every type, urgency and safety problem. It does not see the agent's answer.
-4. **Code** compares the two. If they disagree, or the probability is below 0.9, a person settles the answer first.
+4. **Code** compares the two. If they disagree, or the probability is below 0.9, a person confirms or corrects the answer first.
 5. **A person** approves each exact action. If anything about the action changes, the approval no longer counts.
 
 **The core is small.** Read `pipeline.py` (the order of the steps), then `safety.py`, `agent.py`, `decide.py` and `actions.py`. Everything else in `src/triage/` supports these, or is an extra that can be skipped at first: the reviewer agent (turned off), the vector search (compared, not used) and the step-by-step guide.
